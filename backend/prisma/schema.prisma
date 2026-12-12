@@ -1034,3 +1034,19 @@ model SupportMessage {
 
   @@index([caseId, createdAt])
 }
+
+/// An invitation to join WakaTrade's own staff (Admin → Team). Role is ADMIN or SUPPORT.
+model PlatformInvite {
+  id          String    @id @default(uuid()) @db.Uuid
+  email       String
+  name        String
+  role        Role
+  tokenHash   String    @unique
+  invitedById String    @db.Uuid
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([email])
+}

@@ -62,9 +62,6 @@ export type Env = {
   EMAIL_FROM: string;
   /** Where new seller support cases are emailed (optional; they always appear in the admin portal). */
   SUPPORT_EMAIL: string;
-  /** The real administrator's email on hosted environments; set it and the sample admin is switched off. */
-  ADMIN_EMAIL: string;
-  ADMIN_NAME: string;
 };
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -138,9 +135,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   const emailMode = str('EMAIL_MODE', 'simulated');
   if (!['simulated', 'resend'].includes(emailMode))
     problems.push('EMAIL_MODE must be simulated or resend');
-  const adminEmail = str('ADMIN_EMAIL', '');
-  if (adminEmail && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(adminEmail))
-    problems.push('ADMIN_EMAIL must be an email address');
   const resendKey = str('RESEND_API_KEY', '');
   if (emailMode === 'resend' && !/^re_\w+$/.test(resendKey))
     problems.push('EMAIL_MODE=resend needs RESEND_API_KEY (re_…)');
@@ -188,8 +182,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     RESEND_API_KEY: resendKey,
     EMAIL_FROM: str('EMAIL_FROM', 'WakaTrade <onboarding@resend.dev>'),
     SUPPORT_EMAIL: str('SUPPORT_EMAIL', ''),
-    ADMIN_EMAIL: str('ADMIN_EMAIL', '').toLowerCase(),
-    ADMIN_NAME: str('ADMIN_NAME', 'WakaTrade admin'),
   };
 
   if (problems.length)

@@ -61,7 +61,12 @@ const adminPrimary: NavItem[] = [
 { label: 'Disputes', icon: ScaleIcon }];
 
 
-const adminSecondary: NavItem[] = [{ label: 'Audit log', icon: ScrollTextIcon, to: '/admin/audit' }];
+const adminSecondary: NavItem[] = [
+{ label: 'Team', icon: UsersIcon, to: '/admin/team' },
+{ label: 'Audit log', icon: ScrollTextIcon, to: '/admin/audit' }];
+
+/** What support agents see: the support pages only. */
+const supportOnly = new Set(['Support']);
 
 type PortalSidebarProps = {
   variant?: 'merchant' | 'admin';
@@ -75,8 +80,10 @@ const reveal =
 
 export function PortalSidebar({ variant = 'merchant', badges = {} }: PortalSidebarProps) {
   const admin = variant === 'admin';
-  const primary = (admin ? adminPrimary : merchantPrimary).map((i) => ({ ...i, badge: badges[i.label] }));
-  const secondary = admin ? adminSecondary : merchantSecondary;
+  const isAdmin = !!useAuth().user?.roles.includes('ADMIN');
+  const visible = (items: NavItem[]) => admin && !isAdmin ? items.filter((i) => supportOnly.has(i.label)) : items;
+  const primary = visible(admin ? adminPrimary : merchantPrimary).map((i) => ({ ...i, badge: badges[i.label] }));
+  const secondary = visible(admin ? adminSecondary : merchantSecondary);
 
   return (
     // The 88px rail keeps its place in the layout; the panel inside widens over

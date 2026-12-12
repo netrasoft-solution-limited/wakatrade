@@ -19,6 +19,7 @@ import { MerchantPromotions } from './pages/MerchantPromotions';
 import { MerchantHelp } from './pages/MerchantHelp';
 import { MerchantSupportCase } from './pages/MerchantSupportCase';
 import { AdminSupport, AdminSupportCase } from './pages/admin/AdminSupport';
+import { AdminTeam } from './pages/admin/AdminTeam';
 import { MerchantSettings } from './pages/MerchantSettings';
 import { MerchantShipments } from './pages/MerchantShipments';
 import { StaffInviteAccept } from './pages/StaffInviteAccept';
@@ -36,7 +37,7 @@ import { AdminMerchants } from './pages/admin/AdminMerchants';
 import { AdminModeration } from './pages/admin/AdminModeration';
 import { AdminReviews } from './pages/admin/AdminReviews';
 import { AdminReview } from './pages/admin/AdminReview';
-import { AuthProvider } from './state/AuthStore';
+import { AuthProvider, useAuth } from './state/AuthStore';
 import { CartProvider } from './state/CartStore';
 import { MerchantProductsProvider } from './state/MerchantProductsStore';
 
@@ -54,10 +55,16 @@ function MerchantArea() {
 
 function AdminArea() {
   return (
-    <StaffGate role="ADMIN">
+    <StaffGate role={['ADMIN', 'SUPPORT']}>
       <Outlet />
     </StaffGate>);
 
+}
+
+/** Support agents use the support pages only; everything else in the admin portal is for administrators. */
+function AdminOnly() {
+  const auth = useAuth();
+  return auth.user?.roles.includes('ADMIN') ? <Outlet /> : <Navigate to="/admin/support" replace />;
 }
 
 // Route map — three surfaces from PRD §17.2, all on the one API (backend/):
@@ -80,6 +87,7 @@ export function App() {
             <Route path="/staff/login" element={<StaffLogin />} />
             <Route path="/staff/reset" element={<StaffResetPassword />} />
             <Route path="/staff/invite/:token" element={<StaffInviteAccept />} />
+            <Route path="/staff/join/:token" element={<StaffInviteAccept kind="platform" />} />
             <Route path="/sell" element={<SellPage />} />
 
             <Route path="/merchant" element={<MerchantArea />}>
@@ -105,15 +113,18 @@ export function App() {
             </Route>
 
             <Route path="/admin" element={<AdminArea />}>
-              <Route index element={<Navigate to="/admin/moderation" replace />} />
-              <Route path="moderation" element={<AdminModeration />} />
-              <Route path="moderation/:id" element={<AdminReview />} />
-              <Route path="merchants" element={<AdminMerchants />} />
-              <Route path="reviews" element={<AdminReviews />} />
-              <Route path="merchants/:id" element={<AdminMerchantReview />} />
-              <Route path="audit" element={<AdminAudit />} />
               <Route path="support" element={<AdminSupport />} />
               <Route path="support/:ref" element={<AdminSupportCase />} />
+              <Route element={<AdminOnly />}>
+                <Route index element={<Navigate to="/admin/moderation" replace />} />
+                <Route path="moderation" element={<AdminModeration />} />
+                <Route path="moderation/:id" element={<AdminReview />} />
+                <Route path="merchants" element={<AdminMerchants />} />
+                <Route path="reviews" element={<AdminReviews />} />
+                <Route path="merchants/:id" element={<AdminMerchantReview />} />
+                <Route path="audit" element={<AdminAudit />} />
+                <Route path="team" element={<AdminTeam />} />
+              </Route>
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

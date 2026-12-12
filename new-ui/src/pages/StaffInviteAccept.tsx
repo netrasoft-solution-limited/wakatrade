@@ -4,15 +4,22 @@ import { CheckCircle2Icon, UsersIcon } from 'lucide-react';
 import { useApi } from '../hooks/useApi';
 import { api, errorMessage } from '../lib/api';
 
-type Invite = {store: string;name: string;email: string;role: string;hasAccount: boolean;expiresAt: string;};
+type Invite = {store?: string;team?: string;name: string;email: string;role: string;hasAccount: boolean;expiresAt: string;};
+
+/** A store's team (Seller Centre) or WakaTrade's own team (admin portal). */
+const KINDS = {
+  store: { api: '/staff-invites', heading: 'Join a store team', next: '/merchant/overview', cta: 'Sign in to Seller Centre' },
+  platform: { api: '/platform-invites', heading: 'Join the WakaTrade team', next: '/admin', cta: 'Sign in to the admin portal' }
+};
 
 const input =
 'mt-1.5 h-11 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
 
 /** Accept a team invitation from the emailed link and set (or confirm) a password. */
-export function StaffInviteAccept() {
+export function StaffInviteAccept({ kind = 'store' }: {kind?: keyof typeof KINDS;}) {
+  const k = KINDS[kind];
   const { token = '' } = useParams();
-  const res = useApi<Invite>(`/staff-invites/${encodeURIComponent(token)}`);
+  const res = useApi<Invite>(`${k.api}/${encodeURIComponent(token)}`);
   const inv = res.data;
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -27,7 +34,7 @@ export function StaffInviteAccept() {
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-soft text-brand-dark">
             <UsersIcon className="h-5 w-5" aria-hidden="true" />
           </span>
-          <span className="text-lg font-semibold">Join a store team</span>
+          <span className="text-lg font-semibold">{k.heading}</span>
         </div>
 
         {res.error ?
@@ -41,10 +48,10 @@ export function StaffInviteAccept() {
         <div className="mt-5" role="status">
             <p className="flex items-start gap-2 text-sm text-neutral-700">
               <CheckCircle2Icon className="mt-0.5 h-4 w-4 shrink-0 text-brand-dark" aria-hidden="true" />
-              You’re on the {inv.store} team. Sign in with {inv.email} to start.
+              {inv.store ? `You’re on the ${inv.store} team.` : `You’ve joined WakaTrade as ${inv.role === 'ADMIN' ? 'an administrator' : 'a support agent'}.`} Sign in with {inv.email} to start.
             </p>
-            <Link to="/staff/login?next=/merchant/overview" className="mt-5 flex h-11 w-full items-center justify-center rounded-lg bg-brand-dark text-sm font-medium text-white hover:bg-brand">
-              Sign in to Seller Centre
+            <Link to={`/staff/login?next=${k.next}`} className="mt-5 flex h-11 w-full items-center justify-center rounded-lg bg-brand-dark text-sm font-medium text-white hover:bg-brand">
+              {k.cta}
             </Link>
           </div> :
 
@@ -54,7 +61,7 @@ export function StaffInviteAccept() {
             e.preventDefault();
             setBusy(true);
             setError('');
-            api(`/staff-invites/${encodeURIComponent(token)}/accept`, {
+            api(`${k.api}/${encodeURIComponent(token)}/accept`, {
               body: { password, ...(name.trim() ? { name: name.trim() } : {}) }
             }).
             then(() => setDone(true)).
@@ -63,14 +70,16 @@ export function StaffInviteAccept() {
           }}>
 
             <p className="text-sm text-neutral-700">
-              Hi {inv.name.split(' ')[0]} — you’ve been invited to help run <strong>{inv.store}</strong> on WakaTrade Seller Centre.
+              Hi {inv.name.split(' ')[0]} — {inv.store ?
+              <>you’ve been invited to help run <strong>{inv.store}</strong> on WakaTrade Seller Centre.</> :
+              <>you’ve been invited to join <strong>WakaTrade</strong> as {inv.role === 'ADMIN' ? 'an administrator' : 'a support agent'}.</>}
             </p>
             <p className="mt-3 text-sm text-neutral-600">Email: <span className="font-medium text-ink">{inv.email}</span></p>
             {inv.hasAccount ?
           <>
                 <label className="mt-4 block text-sm font-medium" htmlFor="inv-password">Your current WakaTrade password</label>
                 <input id="inv-password" type="password" autoComplete="current-password" className={input} value={password} onChange={(e) => setPassword(e.target.value)} required />
-                <p className="mt-1.5 text-xs text-neutral-600">You already have a staff account with this email; confirm it’s you.</p>
+                <p className="mt-1.5 text-xs text-neutral-600">You already have a WakaTrade account with this email; confirm it’s you.</p>
               </> :
 
           <>

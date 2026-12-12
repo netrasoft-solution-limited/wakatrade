@@ -1,12 +1,15 @@
+import { useAuth } from '../../state/AuthStore';
 import type { ReactNode } from 'react';
 import { PortalHeader, type Crumb } from '../portal/PortalHeader';
 import { PortalSidebar } from '../portal/PortalSidebar';
 import { useApi } from '../../hooks/useApi';
 
 export function AdminShell({ crumbs, children, wide }: {crumbs: Crumb[];children: ReactNode;wide?: boolean;}) {
-  const queue = useApi<{counts: {new: number;edit: number;};}>('/admin/moderation');
+  // Support agents can't see the admin-only queues, so don't ask for their counts.
+  const isAdmin = !!useAuth().user?.roles.includes('ADMIN');
+  const queue = useApi<{counts: {new: number;edit: number;};}>(isAdmin ? '/admin/moderation' : null);
   const waiting = queue.data ? queue.data.counts.new + queue.data.counts.edit : 0;
-  const merchants = useApi<{counts: Record<string, number>;}>('/admin/merchants?status=PENDING_VERIFICATION');
+  const merchants = useApi<{counts: Record<string, number>;}>(isAdmin ? '/admin/merchants?status=PENDING_VERIFICATION' : null);
   const applications = merchants.data?.counts.PENDING_VERIFICATION ?? 0;
   const support = useApi<{counts: {open: number;};}>('/admin/support/cases?status=OPEN');
   return (
