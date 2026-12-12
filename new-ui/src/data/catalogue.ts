@@ -1,6 +1,9 @@
 // Customer-facing catalogue types (PRD §6), as served by the API in naira for display.
 import { naira } from '../lib/api';
 
+/** Published reviews only; null when there are none. */
+export type Rating = {average: number;count: number;} | null;
+
 export type CatalogueVariant = {id: string;name: string;sku: string;price: number;stock: number;};
 
 /** A full listing (product page). */
@@ -14,6 +17,7 @@ export type CatalogueProduct = {
   images: string[];
   variants: CatalogueVariant[];
   sold: number;
+  rating: Rating;
 };
 
 /** A listing in a grid (storefront, search). */
@@ -28,6 +32,7 @@ export type ProductSummary = {
   hasPriceRange: boolean;
   inStock: boolean;
   sold: number;
+  rating: Rating;
 };
 
 export type DeliveryRate = {fee: number;days: string;};
@@ -79,6 +84,7 @@ export type ApiSummary = {
   hasPriceRange: boolean;
   inStock: boolean;
   soldCount: number;
+  rating: Rating;
 };
 
 export type ApiProduct = {
@@ -88,6 +94,7 @@ export type ApiProduct = {
   category: {slug: string;name: string;} | null;
   images: string[];
   soldCount: number;
+  rating: Rating;
   variants: {id: string;name: string;sku: string;priceKobo: number;stock: number;}[];
   store: {
     slug: string;
@@ -110,7 +117,8 @@ export const fromSummary = (p: ApiSummary): ProductSummary => ({
   minPrice: naira(p.minPriceKobo),
   hasPriceRange: p.hasPriceRange,
   inStock: p.inStock,
-  sold: p.soldCount
+  sold: p.soldCount,
+  rating: p.rating ?? null
 });
 
 export function fromProduct(p: ApiProduct): {product: CatalogueProduct;merchant: Merchant;} {
@@ -123,6 +131,7 @@ export function fromProduct(p: ApiProduct): {product: CatalogueProduct;merchant:
       category: p.category?.name ?? '',
       images: p.images,
       sold: p.soldCount,
+      rating: p.rating ?? null,
       variants: p.variants.map((v) => ({ id: v.id, name: v.name, sku: v.sku, price: naira(v.priceKobo), stock: v.stock }))
     },
     merchant: {

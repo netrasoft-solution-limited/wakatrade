@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { AlertCircleIcon, BadgeCheckIcon, CheckCircle2Icon, ClockIcon, Loader2Icon, MessageCircleIcon, ShieldCheckIcon } from 'lucide-react';
 import { isPaid, paymentMethods, type ApiOrder, type DeliveryStatus, type FulfilmentStatus, type Refund } from '../data/customerOrders';
 import { CustomerSignIn } from '../components/storefront/CustomerSignIn';
+import { RateItems } from '../components/storefront/RateItems';
 import { SellerMessages } from '../components/storefront/SellerMessages';
 import { StoreLayout } from '../components/storefront/StoreLayout';
 import { formatNaira, formatPhone } from '../lib/format';
@@ -115,6 +116,7 @@ function OrderView({ order: o, reload }: {order: ApiOrder;reload: () => Promise<
         )}
       </div>
 
+      {paid && <RateItems orderRef={o.ref} />}
       {paid && <SellerMessages orderRef={o.ref} />}
 
       <div className="mt-8 grid gap-6 sm:grid-cols-2">

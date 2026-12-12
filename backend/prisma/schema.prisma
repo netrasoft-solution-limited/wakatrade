@@ -42,6 +42,7 @@ model User {
   conversations  AgentConversation[]
   notifications  Notification[]
   storeChats     StoreConversation[] @relation("CustomerChats")
+  reviews        Review[]
   handovers      SupportHandover[]   @relation("HandoverCustomer")
   handled        SupportHandover[]   @relation("HandoverResolver")
 }
@@ -106,6 +107,7 @@ model Merchant {
   invites         StaffInvite[]
   notifications   Notification[]
   conversations   StoreConversation[]
+  reviews         Review[]
   deliveryRates   DeliveryRate[]
   products        Product[]
   variants        Variant[]
@@ -196,6 +198,7 @@ model Product {
   merchant  Merchant          @relation(fields: [merchantId], references: [id])
   category  Category?         @relation(fields: [categoryId], references: [id])
   images    ProductImage[]
+  reviews        Review[]
   variants  Variant[]
   revisions ProductRevision[]
 
@@ -470,6 +473,7 @@ model MerchantOrder {
   ledgerEntries LedgerEntry[]
   refunds       Refund[]
   conversation  StoreConversation?
+  reviews       Review[]
 
   @@index([merchantId, fulfilmentStatus])
   @@index([fulfilmentStatus, acceptBy])
@@ -869,4 +873,41 @@ model StoreMessage {
   conversation   StoreConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   @@index([conversationId, seq])
+}
+
+// ─────────────────────────── Reviews ───────────────────────────
+
+enum ReviewStatus {
+  PUBLISHED
+  /// Hidden by WakaTrade (reported and upheld); not shown or counted.
+  HIDDEN
+}
+
+/// A verified buyer's rating of a product they received (one per product per
+/// sub-order), with the store's public reply.
+model Review {
+  id              String        @id @default(uuid()) @db.Uuid
+  productId       String        @db.Uuid
+  merchantId      String        @db.Uuid
+  merchantOrderId String        @db.Uuid
+  customerId      String        @db.Uuid
+  rating          Int
+  body            String        @default("")
+  status          ReviewStatus  @default(PUBLISHED)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  reply           String?
+  repliedAt       DateTime?
+  replyById       String?       @db.Uuid
+  reportedAt      DateTime?
+  reportReason    String?
+  moderationNote  String?
+  product         Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  merchant        Merchant      @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  merchantOrder   MerchantOrder @relation(fields: [merchantOrderId], references: [id], onDelete: Cascade)
+  customer        User          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([merchantOrderId, productId])
+  @@index([productId, status, createdAt])
+  @@index([merchantId, createdAt])
 }

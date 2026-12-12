@@ -46,13 +46,14 @@ const merchantSecondary: NavItem[] = [
 { label: 'Messages', icon: MessageSquareIcon, to: '/merchant/messages' },
 { label: 'Notifications', icon: BellIcon, to: '/merchant/notifications' },
 { label: 'Analytics', icon: BarChart3Icon, to: '/merchant/analytics' },
-{ label: 'Reviews', icon: StarIcon },
+{ label: 'Reviews', icon: StarIcon, to: '/merchant/reviews' },
 { label: 'Promotions', icon: TagIcon }];
 
 
 const adminPrimary: NavItem[] = [
 { label: 'Moderation', icon: ShieldCheckIcon, to: '/admin/moderation' },
 { label: 'Merchants', icon: StoreIcon, to: '/admin/merchants' },
+{ label: 'Reviews', icon: StarIcon, to: '/admin/reviews' },
 { label: 'Orders', icon: ShoppingBagIcon },
 { label: 'Payments', icon: CreditCardIcon },
 { label: 'Disputes', icon: ScaleIcon }];

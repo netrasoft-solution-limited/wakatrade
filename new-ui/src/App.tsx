@@ -14,6 +14,7 @@ import { MerchantCustomers } from './pages/MerchantCustomers';
 import { MerchantMessages } from './pages/MerchantMessages';
 import { MerchantNotifications } from './pages/MerchantNotifications';
 import { MerchantOverview } from './pages/MerchantOverview';
+import { MerchantReviews } from './pages/MerchantReviews';
 import { MerchantSettings } from './pages/MerchantSettings';
 import { MerchantShipments } from './pages/MerchantShipments';
 import { StaffInviteAccept } from './pages/StaffInviteAccept';
@@ -29,6 +30,7 @@ import { AdminAudit } from './pages/admin/AdminAudit';
 import { AdminMerchantReview } from './pages/admin/AdminMerchantReview';
 import { AdminMerchants } from './pages/admin/AdminMerchants';
 import { AdminModeration } from './pages/admin/AdminModeration';
+import { AdminReviews } from './pages/admin/AdminReviews';
 import { AdminReview } from './pages/admin/AdminReview';
 import { AuthProvider } from './state/AuthStore';
 import { CartProvider } from './state/CartStore';
@@ -85,6 +87,7 @@ export function App() {
               <Route path="notifications" element={<MerchantNotifications />} />
               <Route path="messages" element={<MerchantMessages />} />
               <Route path="analytics" element={<MerchantAnalytics />} />
+              <Route path="reviews" element={<MerchantReviews />} />
               <Route path="customers/:id" element={<MerchantCustomerDetail />} />
               <Route path="products" element={<MerchantProducts />} />
               <Route path="products/new" element={<MerchantProductEditor />} />
@@ -99,6 +102,7 @@ export function App() {
               <Route path="moderation" element={<AdminModeration />} />
               <Route path="moderation/:id" element={<AdminReview />} />
               <Route path="merchants" element={<AdminMerchants />} />
+              <Route path="reviews" element={<AdminReviews />} />
               <Route path="merchants/:id" element={<AdminMerchantReview />} />
               <Route path="audit" element={<AdminAudit />} />
             </Route>

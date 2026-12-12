@@ -104,6 +104,10 @@ npm run test:e2e         # needs the seeded database
 | GET/POST | `/orders/:ref/messages` | Customer: threads per store on their own order; send `{ subRef, text }` (paid orders only). The store's team is alerted at most every 30 minutes per conversation |
 | GET | `/merchant/analytics` | `?from=YYYY-MM-DD&to=YYYY-MM-DD` (Lagos days, ≤ 366) — sales, commission, delivery fees, earnings vs the period before; series by day/week/month; products, states, channels, payment methods; new vs returning customers; acceptance, rejections, missed deadlines, delivery time, failed attempts |
 | GET | `/merchant/analytics/export.csv` | Same range — one row per order line (all paid orders, with status), Excel-safe (BOM, formula cells neutralised) |
+| GET | `/products/:id/reviews` | Public. Published reviews (first name + initial), average, 1–5 breakdown, store replies. `/products` and `/products/:id` include `rating` |
+| GET/PUT | `/orders/:ref/reviews` | Customer. What they can rate; `PUT { subRef, productId, rating 1–5, body? }` creates or edits — only after delivery, within 60 days, one per product per sub-order |
+| GET | `/merchant/reviews` | `?filter=all|unreplied|low` — the store's reviews with summary; `PUT /:id/reply { text }` (customer told on WhatsApp the first time), `POST /:id/report { reason }` |
+| GET/POST | `/admin/reviews`, `/admin/reviews/:id/moderate` | Admin. Reported reviews; `{ action: hide|restore|dismiss, note }`. Hidden reviews aren't shown or counted. Audited |
 | GET | `/merchant/settings` | Store profile, delivery rates and pickup, team and pending invites, payout account (masked). Any team member |
 | PUT | `/merchant/settings/profile`, `/delivery` | Owners only (403 `OWNER_ONLY`). Delivery replaces all rates (≤ ₦50,000 each, no duplicate states; delivery or pickup required). Audited |
 | POST | `/merchant/settings/team/invites` | Owners. `{ name, email }` — emails a 7-day link; `DELETE …/invites/:id` withdraws; `DELETE …/members/:userId` removes staff and signs them out. Audited |

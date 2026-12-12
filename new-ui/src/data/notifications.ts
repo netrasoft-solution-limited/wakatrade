@@ -6,7 +6,9 @@ import {
   LandmarkIcon,
   PackageXIcon,
   ShoppingBagIcon,
+  StarIcon,
   StoreIcon,
+  MessageCircleIcon,
   UserPlusIcon,
   XCircleIcon,
   type LucideIcon } from
@@ -37,7 +39,9 @@ export const KIND: Record<string, {icon: LucideIcon;tone: string;}> = {
   store_approved: { icon: StoreIcon, tone: 'bg-brand-soft text-brand-dark' },
   store_rejected: { icon: StoreIcon, tone: 'bg-red-50 text-red-700' },
   payout_changed: { icon: LandmarkIcon, tone: 'bg-amber-50 text-amber-700' },
-  team_joined: { icon: UserPlusIcon, tone: 'bg-canvas text-neutral-700' }
+  team_joined: { icon: UserPlusIcon, tone: 'bg-canvas text-neutral-700' },
+  review_new: { icon: StarIcon, tone: 'bg-amber-50 text-amber-700' },
+  message_new: { icon: MessageCircleIcon, tone: 'bg-brand-soft text-brand-dark' }
 };
 
 export const kindOf = (kind: string) => KIND[kind] ?? { icon: BellIcon, tone: 'bg-canvas text-neutral-700' };

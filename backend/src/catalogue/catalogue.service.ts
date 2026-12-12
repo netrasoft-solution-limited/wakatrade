@@ -37,6 +37,8 @@ type ListRow = {
   minPrice: bigint;
   maxPrice: bigint;
   totalStock: bigint;
+  ratingAvg: number | null;
+  ratingCount: number;
   total: bigint;
 };
 
@@ -98,11 +100,16 @@ export class CatalogueService {
              m.slug AS "storeSlug", m.name AS "storeName", m.city AS "storeCity", (m."verifiedAt" IS NOT NULL) AS verified,
              (SELECT i.url FROM "ProductImage" i WHERE i."productId" = p.id ORDER BY i.position LIMIT 1) AS "imageUrl",
              v.min_price AS "minPrice", v.max_price AS "maxPrice", v.total_stock AS "totalStock",
+             rv.avg AS "ratingAvg", COALESCE(rv.cnt, 0)::int AS "ratingCount",
              COUNT(*) OVER () AS total
       FROM "Product" p
       JOIN "Merchant" m ON m.id = p."merchantId"
       LEFT JOIN "Category" c ON c.id = p."categoryId"
       JOIN v ON v."productId" = p.id
+      LEFT JOIN LATERAL (
+        SELECT ROUND(AVG(r.rating)::numeric, 1)::float AS avg, COUNT(*) AS cnt
+        FROM "Review" r WHERE r."productId" = p.id AND r.status = 'PUBLISHED'
+      ) rv ON true
       WHERE ${Prisma.join(conditions, ' AND ')}
       ORDER BY (v.total_stock > 0) DESC, ${orderBy[query.sort ?? 'popular']}, p.id
       LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
@@ -128,6 +135,9 @@ export class CatalogueService {
         hasPriceRange: r.minPrice !== r.maxPrice,
         inStock: Number(r.totalStock) > 0,
         soldCount: r.soldCount,
+        rating: r.ratingCount
+          ? { average: r.ratingAvg ?? 0, count: r.ratingCount }
+          : null,
       })),
     };
   }
@@ -145,8 +155,19 @@ export class CatalogueService {
       },
     });
     if (!p) throw new NotFoundException('Product not found');
+    const ratings = await this.prisma.review.aggregate({
+      where: { productId: id, status: 'PUBLISHED' },
+      _avg: { rating: true },
+      _count: true,
+    });
 
     return {
+      rating: ratings._count
+        ? {
+            average: Math.round((ratings._avg.rating ?? 0) * 10) / 10,
+            count: ratings._count,
+          }
+        : null,
       id: p.id,
       name: p.name,
       description: p.description,

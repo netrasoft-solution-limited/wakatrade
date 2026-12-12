@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { BadgeCheckIcon } from 'lucide-react';
 import type { ProductSummary } from '../../data/catalogue';
 import { formatNaira } from '../../lib/format';
+import { Stars } from './Stars';
 
 export const productPath = (p: {id: string;}) => `/product/${p.id}`;
 
@@ -27,6 +28,12 @@ export function ProductTile({ product: p }: {product: ProductSummary;}) {
         {many && <span className="mr-1 text-xs font-normal text-neutral-500">From</span>}
         {formatNaira(p.minPrice)}
       </p>
+      {p.rating &&
+      <p className="mt-0.5 flex items-center gap-1 text-xs text-neutral-600">
+          <Stars value={p.rating.average} />
+          <span className="tabular-nums">{p.rating.average.toFixed(1)} ({p.rating.count})</span>
+        </p>
+      }
       {merchant &&
       <p className="mt-0.5 flex items-center gap-1 text-xs text-neutral-500">
           {merchant.verified && <BadgeCheckIcon className="h-3.5 w-3.5 text-market-amberDark" aria-label="Verified seller" />}

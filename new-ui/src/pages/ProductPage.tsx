@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { ProductReviews } from '../components/storefront/ProductReviews';
+import { Stars } from '../components/storefront/Stars';
 import { Link, useParams } from 'react-router-dom';
 import { BadgeCheckIcon, CheckIcon, MinusIcon, PlusIcon, ShieldCheckIcon, StoreIcon, TruckIcon } from 'lucide-react';
 import { fromProduct, type ApiProduct, type CatalogueProduct, type Merchant } from '../data/catalogue';
@@ -106,6 +108,12 @@ function ProductDetail({ product: p, merchant }: {product: CatalogueProduct;merc
 
         <div>
           <h1 className="text-3xl font-medium leading-tight">{p.name}</h1>
+          {p.rating &&
+          <a href="#reviews" className="mt-2 inline-flex items-center gap-1.5 text-sm text-neutral-600 hover:underline">
+              <Stars value={p.rating.average} size="md" />
+              <span className="tabular-nums">{p.rating.average.toFixed(1)} · {p.rating.count} {p.rating.count === 1 ? 'review' : 'reviews'}</span>
+            </a>
+          }
           {merchant &&
           <p className="mt-2 flex items-center gap-1.5 text-sm text-neutral-600">
               {merchant.verified && <BadgeCheckIcon className="h-4 w-4 text-market-amberDark" aria-hidden="true" />}
@@ -244,6 +252,7 @@ function ProductDetail({ product: p, merchant }: {product: CatalogueProduct;merc
           </section>
         </div>
       </div>
+      <ProductReviews productId={p.id} />
     </>);
 
 }

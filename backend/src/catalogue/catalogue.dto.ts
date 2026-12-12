@@ -87,6 +87,8 @@ export type ProductSummary = {
   hasPriceRange: boolean;
   inStock: boolean;
   soldCount: number;
+  /** Published reviews only; null when there are none. */
+  rating: { average: number; count: number } | null;
 };
 
 export type Paged<T> = {
