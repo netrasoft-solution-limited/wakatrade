@@ -1,6 +1,9 @@
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   LogOutIcon,
+  MenuIcon,
+  XIcon,
   BarChart3Icon,
   BellIcon,
   CreditCardIcon,
@@ -85,9 +88,17 @@ export function PortalSidebar({ variant = 'merchant', badges = {} }: PortalSideb
   const primary = visible(admin ? adminPrimary : merchantPrimary).map((i) => ({ ...i, badge: badges[i.label] }));
   const secondary = visible(admin ? adminSecondary : merchantSecondary);
 
+  const extras: NavItem[] = [
+  ...(admin ? [] : [{ label: 'Add product', icon: PlusIcon, to: '/merchant/products/new' }]),
+  { label: 'Help', icon: InfoIcon, to: admin ? undefined : '/merchant/help' },
+  { label: 'Settings', icon: SettingsIcon, to: admin ? undefined : '/merchant/settings' }];
+
+
   return (
-    // The 88px rail keeps its place in the layout; the panel inside widens over
-    // the page on hover, so nothing on the page moves.
+    <>
+    <MobileNav admin={admin} primary={primary} secondary={secondary} extras={extras} />
+    {/* The 88px rail keeps its place in the layout; the panel inside widens over
+    // the page on hover, so nothing on the page moves. */}
     <aside className="sticky top-0 z-30 hidden h-screen w-[88px] shrink-0 md:block">
       <div className="group/side absolute inset-y-0 left-0 flex w-[88px] flex-col overflow-hidden border-r border-line bg-white transition-[width,box-shadow] duration-200 ease-out hover:w-60 hover:shadow-xl focus-within:w-60 focus-within:shadow-xl">
         <div className="flex h-[76px] shrink-0 items-center gap-3 border-b border-line px-6">
@@ -128,7 +139,115 @@ export function PortalSidebar({ variant = 'merchant', badges = {} }: PortalSideb
           </div>
         </div>
       </div>
-    </aside>);
+    </aside>
+    </>);
+
+}
+
+/** Sections in the phone tab bar; everything else is under "More". */
+const MOBILE_TABS: Record<'merchant' | 'admin', string[]> = {
+  merchant: ['Store overview', 'Orders', 'Products', 'Messages'],
+  admin: ['Moderation', 'Merchants', 'Support']
+};
+
+/**
+ * Phones: a bottom tab bar for the most used sections, and "More" with every
+ * section, Help, Settings and sign-out. (The rail above is for md and up.)
+ */
+function MobileNav({ admin, primary, secondary, extras }: {admin: boolean;primary: NavItem[];secondary: NavItem[];extras: NavItem[];}) {
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  const all = [...primary, ...secondary];
+  const tabs = MOBILE_TABS[admin ? 'admin' : 'merchant'].
+  map((l) => all.find((i) => i.label === l)).
+  filter((i): i is NavItem => !!i?.to);
+  const moreBadge = all.filter((i) => !tabs.includes(i)).reduce((n, i) => n + (i.badge ?? 0), 0);
+
+  // Close the menu after navigating; keep page content clear of the fixed bar.
+  useEffect(() => setOpen(false), [location.pathname]);
+  useEffect(() => {
+    document.body.classList.add('pb-16', 'md:pb-0');
+    return () => document.body.classList.remove('pb-16', 'md:pb-0');
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
+
+  const tabCls = 'relative flex flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium';
+  return (
+    <>
+      <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-40 flex h-16 border-t border-line bg-white md:hidden">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          return (
+            <NavLink key={t.label} to={t.to!} className={({ isActive }) => `${tabCls} ${isActive ? 'text-brand-dark' : 'text-neutral-600'}`}>
+              <span className="relative">
+                <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                {t.badge ? <span className="absolute -right-2 -top-1.5 rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-4 text-white">{t.badge}</span> : null}
+              </span>
+              {t.label === 'Store overview' ? 'Overview' : t.label}
+            </NavLink>);
+
+        })}
+        <button type="button" onClick={() => setOpen(true)} aria-expanded={open} aria-controls="portal-more" className={`${tabCls} text-neutral-600`}>
+          <span className="relative">
+            <MenuIcon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            {moreBadge ? <span className="absolute -right-2 -top-1.5 rounded-full bg-amber-500 px-1 text-[10px] font-semibold leading-4 text-white">{moreBadge}</span> : null}
+          </span>
+          More
+        </button>
+      </nav>
+
+      {open &&
+      <div id="portal-more" role="dialog" aria-modal="true" aria-label="All sections" className="fixed inset-0 z-50 flex flex-col bg-white md:hidden">
+          <div className="flex h-14 shrink-0 items-center justify-between border-b border-line px-4">
+            <span className="font-semibold">{admin ? 'WakaTrade Admin' : 'Seller Centre'}</span>
+            <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="flex h-10 w-10 items-center justify-center rounded-lg hover:bg-canvas">
+              <XIcon className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-4 py-3">
+            <ul className="flex flex-col gap-1">
+              {[...all, ...extras].filter((i) => i.to).map((i) => {
+              const Icon = i.icon;
+              return (
+                <li key={i.label}>
+                    <NavLink to={i.to!} className={({ isActive }) => `flex h-12 items-center gap-3 rounded-lg px-3 text-sm font-medium ${isActive ? 'bg-brand-soft text-brand-dark' : 'text-ink hover:bg-canvas'}`}>
+                      <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="flex-1">{i.label}</span>
+                      {i.badge ? <span className="rounded-full bg-amber-500 px-2 text-xs font-semibold leading-5 text-white">{i.badge}</span> : null}
+                    </NavLink>
+                  </li>);
+
+            })}
+            </ul>
+          </div>
+          <div className="border-t border-line px-4 py-3">
+            <MobileSignOut admin={admin} />
+          </div>
+        </div>
+      }
+    </>);
+
+}
+
+function MobileSignOut({ admin }: {admin: boolean;}) {
+  const auth = useAuth();
+  const navigate = useNavigate();
+  const u = auth.user;
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="min-w-0 text-sm">
+        <span className="block truncate font-medium">{u?.name ?? 'Not signed in'}</span>
+        <span className="block truncate text-xs text-neutral-500">{admin ? 'WakaTrade team' : u?.merchants[0]?.name ?? ''}</span>
+      </span>
+      <button type="button" onClick={() => void auth.logout().then(() => navigate('/staff/login'))} className="flex h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm font-medium hover:bg-canvas">
+        <LogOutIcon className="h-4 w-4" aria-hidden="true" /> Sign out
+      </button>
+    </div>);
 
 }
 

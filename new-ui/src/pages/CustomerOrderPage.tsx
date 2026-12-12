@@ -98,7 +98,7 @@ function OrderView({ order: o, reload }: {order: ApiOrder;reload: () => Promise<
     <>
       <p className="text-sm text-neutral-500">Order {o.ref}</p>
       <h1 className="mt-1 text-3xl font-medium">
-        {paid ? 'Thank you, your order is placed' : o.paymentStatus === 'AWAITING_PAYMENT' ? 'Complete your payment' : 'Payment not completed'}
+        {paid ? paidHeading(o) : o.paymentStatus === 'AWAITING_PAYMENT' ? 'Complete your payment' : 'Payment not completed'}
       </h1>
       <p className="mt-1 text-sm text-neutral-600">Placed {formatDateTime(o.createdAt)}</p>
 
@@ -348,4 +348,17 @@ function SubOrderCard({ sub: so, paid }: {sub: ApiOrder['subOrders'][number];pai
       </div>
     </section>);
 
+}
+
+/** Headline for a paid order: thanks right after ordering, then what has happened to it. */
+function paidHeading(o: ApiOrder) {
+  const st = o.subOrders.map((so) => so.fulfilmentStatus);
+  const done = (x: string) => x === 'DELIVERED' || x === 'COMPLETED';
+  const off = (x: string) => x === 'REJECTED' || x === 'CANCELLED';
+  if (st.length && st.every(off)) return 'Order cancelled — you’ll be refunded';
+  if (st.length && st.every((x) => done(x) || off(x))) return st.some(off) ? 'Order complete (part refunded)' : 'Your order was delivered';
+  if (st.some((x) => x === 'DISPATCHED')) return 'Your order is on its way';
+  if (st.some((x) => x === 'READY_FOR_PICKUP')) return 'Your order is ready to collect';
+  if (Date.now() - new Date(o.createdAt).getTime() < 86_400_000) return 'Thank you, your order is placed';
+  return 'Your order is being prepared';
 }

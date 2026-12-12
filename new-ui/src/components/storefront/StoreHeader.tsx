@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDownIcon, MenuIcon, SearchIcon, ShoppingBasketIcon, ShoppingCartIcon, UserIcon } from 'lucide-react';
+import { ChevronDownIcon, MenuIcon, MessageCircleIcon, SearchIcon, ShoppingBasketIcon, ShoppingCartIcon, UserIcon } from 'lucide-react';
 import { storefrontCategories } from '../../data/catalogue';
+import { useSite } from '../../hooks/useSite';
 import { useAuth } from '../../state/AuthStore';
 import { useCart } from '../../state/CartStore';
 
 export const categoryPath = (c: string) => `/search?category=${encodeURIComponent(c)}`;
 
 export function StoreHeader() {
+  const site = useSite();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const cart = useCart();
@@ -91,13 +93,20 @@ export function StoreHeader() {
           </button>
         </form>
 
-        {/* TODO: link to the central marketplace WhatsApp number (PRD §25 #3). */}
-        <a href="#" onClick={(e) => e.preventDefault()} className="ml-auto hidden text-right xl:block">
-          <span className="block text-lg font-semibold text-market-ink">Shop on WhatsApp</span>
-          <span className="block text-xs text-neutral-500">Chat to browse, order and track</span>
-        </a>
+        {site &&
+        <a href={site.whatsappUrl} target="_blank" rel="noopener noreferrer" className="ml-auto hidden text-right xl:block">
+            <span className="block text-lg font-semibold text-market-ink">Shop on WhatsApp</span>
+            <span className="block text-xs text-neutral-500">Chat to browse, order and track</span>
+          </a>
+        }
 
         <div className="ml-auto flex items-center gap-5 lg:ml-0">
+          {site &&
+          <a href={site.whatsappUrl} target="_blank" rel="noopener noreferrer" aria-label="Shop on WhatsApp" className="flex items-center gap-1.5 text-sm font-medium text-[#128C4B] xl:hidden">
+              <MessageCircleIcon className="h-5 w-5" aria-hidden="true" />
+              <span className="hidden sm:inline">WhatsApp</span>
+            </a>
+          }
           <Link to="/account" aria-label={auth.user ? 'Your account and orders' : 'Sign in'} className="flex items-center gap-2 text-sm text-market-ink">
             <UserIcon className="h-5 w-5" aria-hidden="true" />
             <span className="hidden sm:inline">{auth.user ? 'Account' : 'Sign in'}</span>
@@ -106,7 +115,7 @@ export function StoreHeader() {
             <span className="relative">
               <ShoppingCartIcon className="h-5 w-5" aria-hidden="true" />
               {cart.count > 0 &&
-              <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-sm bg-market-amber px-1 text-[9px] font-semibold text-market-ink">
+              <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-sm bg-market-amber px-1 text-[10px] font-semibold text-market-ink">
                   {cart.count}
                 </span>
               }

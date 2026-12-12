@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { MessagesLink, NotificationBell } from './NotificationBell';
-import { BellIcon, GlobeIcon, ChevronDownIcon, ChevronRightIcon, MailIcon, PackageIcon, SearchIcon, ShoppingBagIcon, type LucideIcon } from 'lucide-react';
+import { BellIcon, ChevronRightIcon, MailIcon, PackageIcon, SearchIcon, ShoppingBagIcon, type LucideIcon } from 'lucide-react';
 
 export type Crumb = {label: string;to?: string;icon?: LucideIcon;};
 
@@ -92,11 +92,6 @@ export function PortalHeader({
       }
 
       <div className="flex shrink-0 items-center gap-2">
-        <button type="button" className="hidden items-center gap-1 rounded-lg px-2 py-2 text-sm font-medium text-ink hover:bg-canvas sm:flex">
-          <GlobeIcon className="h-4 w-4 text-muted" aria-hidden="true" />
-          EN
-          <ChevronDownIcon className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-        </button>
         {/* Live notifications in Seller Centre; the admin portal has none yet (no fake dot). */}
         {inSellerCentre ?
         <NotificationBell /> :

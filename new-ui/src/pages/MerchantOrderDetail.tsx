@@ -198,7 +198,7 @@ function ActionPanel({ order: o, now }: {order: MerchantOrder;now: number;}) {
         <h2 className="text-base font-semibold">Waiting for the customer to collect</h2>
         <p className="mt-1 text-sm text-neutral-700">Check the customer’s order number before handing over the items.</p>
         <div className="mt-4">
-          <button type="button" className={btnPrimary} disabled={s.busy} onClick={() => s.markDelivered(o.id)}>Mark as collected</button>
+          <button type="button" className={btnPrimary} disabled={s.busy} onClick={() => window.confirm(`Confirm the customer has collected order ${o.id}? They’ll be told and can then review it. This can’t be undone.`) && s.markDelivered(o.id)}>Mark as collected</button>
         </div>
       </>
     );
@@ -217,7 +217,7 @@ function ActionPanel({ order: o, now }: {order: MerchantOrder;now: number;}) {
           `With ${o.dispatch?.courier ?? 'courier'}${o.dispatch?.trackingRef ? ` · tracking ${o.dispatch.trackingRef}` : ''}.`}
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" className={btnPrimary} disabled={s.busy} onClick={() => s.markDelivered(o.id)}>Mark as delivered</button>
+          <button type="button" className={btnPrimary} disabled={s.busy} onClick={() => window.confirm(`Confirm order ${o.id} has been delivered to the customer? They’ll be told and can then review it. This can’t be undone.`) && s.markDelivered(o.id)}>Mark as delivered</button>
           {failed ?
           <button type="button" className={btnSecondary} disabled={s.busy} onClick={() => s.retryDelivery(o.id)}>Out for delivery again</button> :
 

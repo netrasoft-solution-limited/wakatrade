@@ -144,7 +144,7 @@ function RowActions({ product: p, onSubmit, onArchive, onRestore }: Actions & {p
           Restore
         </button> :
 
-      <button type="button" className={secondaryBtn} onClick={() => onArchive(p.id)} aria-label={`Archive ${p.name}`}>
+      <button type="button" className={secondaryBtn} onClick={() => window.confirm(`Archive “${p.name}”? It comes off sale straight away. You can restore it later, but it will need review again.`) && onArchive(p.id)} aria-label={`Archive ${p.name}`}>
           Archive
         </button>
       }

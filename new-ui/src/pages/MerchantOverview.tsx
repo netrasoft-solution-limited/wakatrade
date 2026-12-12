@@ -142,11 +142,13 @@ export function MerchantOverview() {
                   <li key={r.ref}>
                           <Link to={`/merchant/orders/${r.ref}`} className="flex items-center gap-3 px-5 py-3 text-sm hover:bg-canvas">
                             <span className="min-w-0 flex-1">
-                              <span className="block font-medium">{r.ref}</span>
+                              <span className="block whitespace-nowrap font-medium">{r.ref}</span>
                               <span className="block text-xs text-neutral-500">{r.customer} · {timeAgo(r.paidAt, now)}</span>
+                              {/* On phones the status sits under the order, so the row keeps its width. */}
+                              <span className="mt-1 block sm:hidden"><FulfilmentPill status={r.fulfilmentStatus.toLowerCase() as FulfilmentStatus} /></span>
                             </span>
-                            <FulfilmentPill status={r.fulfilmentStatus.toLowerCase() as FulfilmentStatus} />
-                            <span className="w-24 shrink-0 text-right tabular-nums">{n(r.totalKobo)}</span>
+                            <span className="hidden sm:block"><FulfilmentPill status={r.fulfilmentStatus.toLowerCase() as FulfilmentStatus} /></span>
+                            <span className="shrink-0 text-right tabular-nums sm:w-24">{n(r.totalKobo)}</span>
                             <ChevronRightIcon className="h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
                           </Link>
                         </li>

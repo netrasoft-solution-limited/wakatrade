@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2Icon, LandmarkIcon, LockIcon, MailIcon, PlusIcon, SettingsIcon, Trash2Icon, UserIcon } from 'lucide-react';
 import { PortalHeader } from '../components/portal/PortalHeader';
@@ -190,8 +190,22 @@ function DeliveryTab({ s, owner, onSaved }: TabProps) {
   const used = new Set(rows.map((r) => r.state));
   const update = (i: number, k: keyof RateRow, v: string) => setRows((rs) => rs.map((r, j) => j === i ? { ...r, [k]: v } : r));
 
+  // A real form, so the browser's checks run first: a blank fee is an error, never ₦0 by accident.
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    save.run(() =>
+    api<Settings>('/merchant/settings/delivery', {
+      method: 'PUT',
+      body: {
+        rates: rows.map((r) => ({ state: r.state, feeKobo: toKobo(Number(r.fee)), etaText: r.eta.trim() })),
+        pickupAddress: pickup ? pickupAddress : null
+      }
+    })
+    );
+  };
+
   return (
-    <div className="flex flex-col gap-6">
+    <form className="flex flex-col gap-6" onSubmit={submit}>
       <Card title="Delivery fees by state" note="Customers in states not listed here can’t choose delivery from you. Fees are added to the order at checkout.">
         <fieldset disabled={!owner}>
           {rows.length === 0 ?
@@ -206,7 +220,7 @@ function DeliveryTab({ s, owner, onSaved }: TabProps) {
                   <select aria-label="State" className={`${input} mt-0`} value={r.state} onChange={(e) => update(i, 'state', e.target.value)}>
                     {nigerianStates.filter((x) => x === r.state || !used.has(x)).map((x) => <option key={x}>{x}</option>)}
                   </select>
-                  <input aria-label={`Fee for ${r.state} in naira`} inputMode="numeric" className={`${input} mt-0 tabular-nums`} value={r.fee} onChange={(e) => update(i, 'fee', e.target.value.replace(/[^\d]/g, ''))} required />
+                  <input aria-label={`Fee for ${r.state} in naira`} inputMode="numeric" className={`${input} mt-0 tabular-nums`} value={r.fee} onChange={(e) => update(i, 'fee', e.target.value.replace(/[^\d]/g, ''))} required placeholder="0 = free" title="Enter the fee in naira; 0 means free delivery" />
                   <input aria-label={`Delivery time for ${r.state}`} className={`${input} mt-0`} value={r.eta} onChange={(e) => update(i, 'eta', e.target.value)} placeholder="e.g. 1–2 days" minLength={2} maxLength={40} required />
                   {owner &&
               <button type="button" aria-label={`Remove ${r.state}`} onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} className="flex h-10 w-10 items-center justify-center rounded-lg text-neutral-500 hover:bg-canvas hover:text-red-700">
@@ -248,27 +262,12 @@ function DeliveryTab({ s, owner, onSaved }: TabProps) {
       {save.status}
       {owner &&
       <div>
-          <button
-          type="button"
-          className={btnPrimary}
-          disabled={save.busy}
-          onClick={() =>
-          save.run(() =>
-          api<Settings>('/merchant/settings/delivery', {
-            method: 'PUT',
-            body: {
-              rates: rows.map((r) => ({ state: r.state, feeKobo: toKobo(Number(r.fee || 0)), etaText: r.eta })),
-              pickupAddress: pickup ? pickupAddress : null
-            }
-          })
-          )
-          }>
-
+          <button type="submit" className={btnPrimary} disabled={save.busy}>
             {save.busy ? 'Saving…' : 'Save delivery & pickup'}
           </button>
         </div>
       }
-    </div>);
+    </form>);
 
 }
 

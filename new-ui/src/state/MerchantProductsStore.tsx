@@ -92,6 +92,8 @@ type Store = {
   raw: Record<string, ApiListing>;
   categories: Category[];
   loading: boolean;
+  /** Not every listing could be loaded (more than the browser list holds). */
+  partial: boolean;
   loadError: ApiError | undefined;
   reload: () => Promise<void>;
   /** Last list action that failed (submit, archive, restore). */
@@ -108,19 +110,24 @@ export const isAwaitingReview = (p: MerchantProduct) => p.status === 'pending_re
 const StoreContext = createContext<Store | null>(null);
 
 const PAGE = 50;
-/** Seller Centre lists, filters and sorts in the browser; enough for stores of a few hundred listings. */
-const MAX_PAGES = 10;
+/**
+ * Seller Centre lists, filters and sorts in the browser. The cap (10,000 listings)
+ * is far above any current store; if it's ever reached the page says so.
+ */
+const MAX_PAGES = 200;
 
-async function loadAll(status?: string) {
+async function loadAll(status?: string): Promise<{items: ApiListing[];partial: boolean;}> {
   const out: ApiListing[] = [];
+  let total = 0;
   for (let page = 1; page <= MAX_PAGES; page++) {
     const q = new URLSearchParams({ page: String(page), pageSize: String(PAGE) });
     if (status) q.set('status', status);
     const r = await api<{total: number;items: ApiListing[];}>(`/merchant/products?${q.toString()}`);
     out.push(...r.items);
+    total = r.total;
     if (out.length >= r.total || r.items.length < PAGE) break;
   }
-  return out;
+  return { items: out, partial: out.length < total };
 }
 
 /** The signed-in merchant's listings, from the API (PRD §8.3). */
@@ -128,13 +135,15 @@ export function MerchantProductsProvider({ children }: {children: ReactNode;}) {
   const [raw, setRaw] = useState<Record<string, ApiListing>>({});
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [partial, setPartial] = useState(false);
   const [loadError, setLoadError] = useState<ApiError>();
   const [actionError, setActionError] = useState('');
 
   const reload = useCallback(async () => {
     try {
       const [live, archived, cats] = await Promise.all([loadAll(), loadAll('ARCHIVED'), api<Category[]>('/categories')]);
-      setRaw(Object.fromEntries([...live, ...archived].map((p) => [p.id, p])));
+      setRaw(Object.fromEntries([...live.items, ...archived.items].map((p) => [p.id, p])));
+      setPartial(live.partial || archived.partial);
       setCategories(cats);
       setLoadError(undefined);
     } catch (e) {
@@ -156,6 +165,7 @@ export function MerchantProductsProvider({ children }: {children: ReactNode;}) {
       raw,
       categories,
       loading,
+      partial,
       loadError,
       reload,
       actionError,
@@ -181,7 +191,7 @@ export function MerchantProductsProvider({ children }: {children: ReactNode;}) {
         put(await api<ApiListing>(`/merchant/products/${productId}/stock`, { body: { adjustments: [{ variantId, delta }] } }));
       }
     }),
-    [raw, categories, loading, loadError, reload, actionError]
+    [raw, categories, loading, partial, loadError, reload, actionError]
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

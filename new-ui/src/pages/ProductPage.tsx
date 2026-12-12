@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { pageTitle } from '../components/RouteTitle';
 import { ProductReviews } from '../components/storefront/ProductReviews';
 import { Stars } from '../components/storefront/Stars';
 import { Link, useParams } from 'react-router-dom';
@@ -15,6 +16,10 @@ export function ProductPage() {
   const { id } = useParams();
   const res = useApi<ApiProduct>(id ? `/products/${encodeURIComponent(id)}` : null);
   const loaded = res.data ? fromProduct(res.data) : undefined;
+  const productName = loaded?.product.name;
+  useEffect(() => {
+    if (productName) document.title = pageTitle(productName);
+  }, [productName]);
 
   return (
     <StoreLayout>

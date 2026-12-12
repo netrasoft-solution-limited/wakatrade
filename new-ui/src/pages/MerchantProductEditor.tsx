@@ -423,7 +423,7 @@ function EditorForm({ existing }: {existing?: MerchantProduct;}) {
         </Card>
 
         {/* Sticky action bar */}
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-white/95 backdrop-blur md:left-[88px]">
+        <div className="fixed inset-x-0 bottom-16 z-10 border-t border-line bg-white/95 backdrop-blur md:bottom-0 md:left-[88px]">
           <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-end gap-2 px-4 py-3 sm:px-6">
             <Link to="/merchant/products" className="mr-auto inline-flex h-10 items-center px-2 text-sm font-medium text-neutral-600 hover:text-ink">
               Cancel

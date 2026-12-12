@@ -9,6 +9,7 @@ import { PaymentsModule } from './payments/payments.controller';
 import { ProductsModule } from './products/products.controller';
 import { validateEnv } from './config/env';
 import { HealthController } from './health/health.controller';
+import { SiteController } from './health/site.controller';
 import { MerchantsModule } from './merchants/merchants.controller';
 import { MessagesModule } from './messages/messages.module';
 import { ReviewsModule } from './reviews/reviews.module';
@@ -45,6 +46,6 @@ import { WhatsAppModule } from './whatsapp/whatsapp.controller';
     StorageModule,
     WhatsAppModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, SiteController],
 })
 export class AppModule {}

@@ -95,6 +95,9 @@ export function MerchantProducts() {
               <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{store.actionError}</p>
               }
               {store.loading && <p className="mt-4 text-sm text-neutral-600" aria-busy="true">Loading your listings…</p>}
+              {store.partial &&
+              <p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Your store has more listings than this page can show at once, so some are missing here. Contact WakaTrade support and we’ll help.</p>
+              }
               {notice &&
               <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-brand/30 bg-brand-soft px-4 py-3 text-sm text-brand-dark">
                   <CheckCircle2Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -138,7 +141,18 @@ export function MerchantProducts() {
             </p>
 
             <div className="mt-3">
-              {m.results.length > 0 ?
+              {store.loading ? null : store.products.length === 0 && !store.loadError ?
+              <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-neutral-300 bg-white px-6 py-20 text-center">
+                  <PackageSearchIcon className="h-10 w-10 text-muted" aria-hidden="true" />
+                  <h2 className="mt-4 text-base font-semibold">Add your first product</h2>
+                  <p className="mt-1 max-w-sm text-sm text-neutral-600">
+                    Add photos, a price and stock. WakaTrade checks each new listing before customers see it.
+                  </p>
+                  <Link to="/merchant/products/new" className="mt-5 inline-flex h-9 items-center rounded-lg bg-brand-dark px-4 text-sm font-medium text-white hover:bg-brand">
+                    Add product
+                  </Link>
+                </div> :
+              m.results.length > 0 ?
               <ProductTable products={m.results} onSubmit={m.submitForReview} onArchive={m.archive} onRestore={m.restore} /> :
 
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-neutral-300 bg-white px-6 py-20 text-center">

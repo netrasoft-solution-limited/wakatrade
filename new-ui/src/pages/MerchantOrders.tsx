@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronRightIcon, GlobeIcon, InboxIcon, MessageCircleIcon, ShoppingBagIcon } from 'lucide-react';
 import { PortalSidebar } from '../components/portal/PortalSidebar';
@@ -27,11 +27,23 @@ const ALL: FulfilmentStatus[] = [
 
 export const orderPath = (o: MerchantOrder) => `/merchant/orders/${o.id}`;
 
+const PAGE_SIZE = 50;
+
 export function MerchantOrders() {
   const now = useNow();
   // ?tab=ship etc. opens a tab directly (links from the store overview).
-  const [urlParams] = useSearchParams();
-  const [tab, setTab] = useState<TabId>(() => tabs.find((t) => t.id === urlParams.get('tab'))?.id ?? 'accept');
+  // Tab and page live in the address, so Back returns to the same view.
+  const [urlParams, setUrlParams] = useSearchParams();
+  const tab: TabId = tabs.find((t) => t.id === urlParams.get('tab'))?.id ?? 'accept';
+  const page = Math.max(1, Number(urlParams.get('page')) || 1);
+  const setView = (next: {tab?: TabId;page?: number;}) =>
+  setUrlParams((p) => {
+    const q = new URLSearchParams(p);
+    if (next.tab) {q.set('tab', next.tab);q.delete('page');}
+    if (next.page) next.page > 1 ? q.set('page', String(next.page)) : q.delete('page');
+    return q;
+  });
+  const setTab = (t: TabId) => setView({ tab: t });
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   useEffect(() => {
@@ -40,8 +52,16 @@ export function MerchantOrders() {
   }, [query]);
 
   // The server filters, searches and orders (most urgent first while accepting).
+  // A new search starts from the first page.
+  const lastSearch = useRef(search);
+  useEffect(() => {
+    if (lastSearch.current === search) return;
+    lastSearch.current = search;
+    if (page > 1) setView({ page: 1 });
+  }, [search]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const statuses = tabs.find((t) => t.id === tab)?.statuses ?? ALL;
-  const params = new URLSearchParams({ status: statuses.map((x) => x.toUpperCase()).join(','), pageSize: '50' });
+  const params = new URLSearchParams({ status: statuses.map((x) => x.toUpperCase()).join(','), pageSize: String(PAGE_SIZE), page: String(page) });
   if (search) params.set('q', search);
   const res = useApi<ApiOrderList>(`/merchant/orders?${params.toString()}`);
   // New paid orders arrive at any time; keep the list fresh.
@@ -49,6 +69,13 @@ export function MerchantOrders() {
     const t = setInterval(() => void res.reload(), 30_000);
     return () => clearInterval(t);
   }, [res.reload]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Orders move between tabs (accepted, shipped…): if this page emptied, go to the last one with orders.
+  const total = res.data?.total ?? 0;
+  const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  useEffect(() => {
+    if (res.data && page > lastPage) setView({ page: lastPage });
+  }, [res.data, page, lastPage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const statusCounts = res.data?.statusCounts ?? {};
   const counts = Object.fromEntries(
@@ -104,7 +131,7 @@ export function MerchantOrders() {
           </nav>
 
           <p className="mt-4 text-sm text-neutral-600" aria-live="polite">
-            {res.error ? res.error.message : !res.data ? 'Loading orders…' : `Showing ${results.length} of ${res.data.total} ${res.data.total === 1 ? 'order' : 'orders'}`}
+            {res.error ? res.error.message : !res.data ? 'Loading orders…' : res.data.total === 0 ? '' : `Showing ${(page - 1) * PAGE_SIZE + 1}–${(page - 1) * PAGE_SIZE + results.length} of ${res.data.total} ${res.data.total === 1 ? 'order' : 'orders'}`}
           </p>
 
           <div className="mt-3">
@@ -120,6 +147,13 @@ export function MerchantOrders() {
             <>
                 <OrdersTable orders={results} now={now} />
                 <OrdersCards orders={results} now={now} />
+                {res.data.total > PAGE_SIZE &&
+              <nav aria-label="Pages" className="mt-4 flex items-center justify-between gap-3">
+                    <button type="button" disabled={page <= 1} onClick={() => setView({ page: page - 1 })} className="h-9 rounded-lg border border-line bg-white px-3 text-sm font-medium hover:bg-canvas disabled:opacity-40">← Previous</button>
+                    <span className="text-sm text-neutral-600">Page {page} of {Math.ceil(res.data.total / PAGE_SIZE)}</span>
+                    <button type="button" disabled={page * PAGE_SIZE >= res.data.total} onClick={() => setView({ page: page + 1 })} className="h-9 rounded-lg border border-line bg-white px-3 text-sm font-medium hover:bg-canvas disabled:opacity-40">Next →</button>
+                  </nav>
+              }
               </>
             }
           </div>

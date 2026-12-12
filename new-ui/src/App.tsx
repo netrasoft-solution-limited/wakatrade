@@ -38,6 +38,7 @@ import { AdminModeration } from './pages/admin/AdminModeration';
 import { AdminReviews } from './pages/admin/AdminReviews';
 import { AdminReview } from './pages/admin/AdminReview';
 import { AuthProvider, useAuth } from './state/AuthStore';
+import { RouteTitle } from './components/RouteTitle';
 import { CartProvider } from './state/CartStore';
 import { MerchantProductsProvider } from './state/MerchantProductsStore';
 
@@ -74,6 +75,7 @@ function AdminOnly() {
 export function App() {
   return (
     <BrowserRouter>
+      <RouteTitle />
       <AuthProvider>
         <CartProvider>
           <Routes>
