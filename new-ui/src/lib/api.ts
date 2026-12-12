@@ -28,12 +28,14 @@ export async function api<T>(
   init: { method?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
   let res: Response;
+  // Files go as multipart form data; the browser sets that content type itself.
+  const form = init.body instanceof FormData;
   try {
     res = await fetch(`${BASE}${path}`, {
       method: init.method ?? (init.body === undefined ? 'GET' : 'POST'),
       credentials: 'same-origin',
-      headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      headers: init.body === undefined || form ? undefined : { 'Content-Type': 'application/json' },
+      body: init.body === undefined ? undefined : form ? (init.body as FormData) : JSON.stringify(init.body),
       signal: init.signal,
     });
   } catch (e) {

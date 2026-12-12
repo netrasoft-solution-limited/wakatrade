@@ -181,7 +181,7 @@ describe('Merchant sign-up, approval and password reset', () => {
         description:
           'Six yards of bright cotton wax print, ideal for owambe outfits.',
         category: 'audio',
-        images: ['https://images.example.com/ankara.jpg'],
+        images: ['/ankara.jpg'],
         variants: [
           {
             name: '6 yards',

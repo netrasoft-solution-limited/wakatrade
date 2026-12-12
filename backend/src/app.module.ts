@@ -14,6 +14,7 @@ import { MessagesModule } from './messages/messages.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { SupportModule } from './support/support.module';
 import { AdminTeamModule } from './admin-team/admin-team.module';
+import { StorageModule } from './storage/storage.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { PrismaModule } from './prisma/prisma.service';
 import { RedisModule } from './redis/redis.service';
@@ -41,6 +42,7 @@ import { WhatsAppModule } from './whatsapp/whatsapp.controller';
     ReviewsModule,
     SupportModule,
     AdminTeamModule,
+    StorageModule,
     WhatsAppModule,
   ],
   controllers: [HealthController],

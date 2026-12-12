@@ -62,6 +62,12 @@ export type Env = {
   EMAIL_FROM: string;
   /** Where new seller support cases are emailed (optional; they always appear in the admin portal). */
   SUPPORT_EMAIL: string;
+  /** Publitio file storage. With both set, uploads go to Publitio; otherwise to UPLOAD_DIR (development only). */
+  PUBLITIO_API_KEY: string;
+  PUBLITIO_API_SECRET: string;
+  /** Optional Publitio folder id to keep WakaTrade files together. */
+  PUBLITIO_FOLDER_ID: string;
+  UPLOAD_DIR: string;
 };
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -135,6 +141,12 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   const emailMode = str('EMAIL_MODE', 'simulated');
   if (!['simulated', 'resend'].includes(emailMode))
     problems.push('EMAIL_MODE must be simulated or resend');
+  const publitioKey = str('PUBLITIO_API_KEY', '');
+  const publitioSecret = str('PUBLITIO_API_SECRET', '');
+  if (!!publitioKey !== !!publitioSecret)
+    problems.push(
+      'Set both PUBLITIO_API_KEY and PUBLITIO_API_SECRET, or neither',
+    );
   const resendKey = str('RESEND_API_KEY', '');
   if (emailMode === 'resend' && !/^re_\w+$/.test(resendKey))
     problems.push('EMAIL_MODE=resend needs RESEND_API_KEY (re_…)');
@@ -182,6 +194,10 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     RESEND_API_KEY: resendKey,
     EMAIL_FROM: str('EMAIL_FROM', 'WakaTrade <onboarding@resend.dev>'),
     SUPPORT_EMAIL: str('SUPPORT_EMAIL', ''),
+    PUBLITIO_API_KEY: publitioKey,
+    PUBLITIO_API_SECRET: publitioSecret,
+    PUBLITIO_FOLDER_ID: str('PUBLITIO_FOLDER_ID', ''),
+    UPLOAD_DIR: str('UPLOAD_DIR', 'uploads'),
   };
 
   if (problems.length)

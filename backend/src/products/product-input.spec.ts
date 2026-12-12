@@ -64,14 +64,25 @@ describe('listing validation', () => {
     });
   });
 
-  it('only accepts image paths and https URLs it can serve', () => {
+  it('only accepts bundled images and photos uploaded through WakaTrade', () => {
     const c = {
       ...base(),
-      images: ['/ok.webp', 'http://plain.example/x.jpg', 'javascript:alert(1)'],
+      images: [
+        '/ok.webp',
+        'https://media.publit.io/file/qAfRRgxx.jpg',
+        '/api/v1/files/0f8fad5b-d9cb-469f-a165-70867728950e.png',
+        'http://plain.example/x.jpg',
+        'javascript:alert(1)',
+        'https://images.example.com/hotlinked.jpg',
+        'https://media.publit.io/file/x.gif',
+      ],
     };
+    const bad = 'Upload the photo here (JPG, PNG or WebP).';
     expect(validateContent(c, true)).toEqual({
-      'images[1]': 'Use a JPG, PNG or WebP image.',
-      'images[2]': 'Use a JPG, PNG or WebP image.',
+      'images[3]': bad,
+      'images[4]': bad,
+      'images[5]': bad,
+      'images[6]': bad,
     });
   });
 });

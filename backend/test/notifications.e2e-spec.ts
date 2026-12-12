@@ -259,7 +259,9 @@ describe('Merchant notifications', () => {
         status: 'PENDING_REVIEW',
         submittedAt: new Date(),
         images: {
-          create: [{ url: 'https://images.example.com/x.jpg', position: 0 }],
+          create: [
+            { url: '/c62286a3-76c0-4a86-840c-b46ccf204556.jpg', position: 0 },
+          ],
         },
         variants: {
           create: [

@@ -29,11 +29,12 @@ export const LIMITS = {
 };
 
 export const SKU = /^[A-Z0-9][A-Z0-9-_.]{1,39}$/;
-/**
- * Image references. Until uploads exist (storage not chosen yet), listings use
- * site-relative paths for bundled assets or https URLs.
- */
-const IMAGE = /^(\/[\w.-]+\.(jpe?g|png|webp)|https:\/\/[^\s]{8,500})$/i;
+/** A photo uploaded through WakaTrade (Publitio, or the local folder in development). */
+export const UPLOADED_IMAGE =
+  /^(https:\/\/media\.publit\.io\/[\w./,-]{4,300}\.(jpe?g|png|webp)|\/api\/v1\/files\/[0-9a-f-]{36}\.(jpg|png|webp))$/i;
+/** Image references: bundled sample assets (site-relative) or the store's own uploads. */
+const IMAGE = /^\/[\w.-]+\.(jpe?g|png|webp)$/i;
+const isImage = (url: string) => IMAGE.test(url) || UPLOADED_IMAGE.test(url);
 
 export class VariantInput {
   /** Existing variant; omit for a new one. */
@@ -189,7 +190,8 @@ export function validateContent(c: Content, full: boolean): FieldErrors {
   if (full && c.images.length === 0)
     e.images = 'Add at least one product photo.';
   c.images.forEach((url, i) => {
-    if (!IMAGE.test(url)) e[`images[${i}]`] = 'Use a JPG, PNG or WebP image.';
+    if (!isImage(url))
+      e[`images[${i}]`] = 'Upload the photo here (JPG, PNG or WebP).';
   });
   if (new Set(c.images).size !== c.images.length)
     e.images = 'The same photo is added twice.';

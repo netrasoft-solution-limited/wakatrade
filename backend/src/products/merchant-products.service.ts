@@ -14,6 +14,7 @@ import {
   normalise,
   sameContent,
   toJson,
+  UPLOADED_IMAGE,
   validateContent,
   type Content,
   type FieldErrors,
@@ -479,6 +480,22 @@ export class MerchantProductsService {
         errors[`variants[${i}].sku`] =
           `SKU ${v.sku} is already used by another product in your store.`;
     });
+    // Uploaded photos must be this store's own uploads.
+    const uploaded = c.images.filter((u) => UPLOADED_IMAGE.test(u));
+    if (uploaded.length) {
+      const own = new Set(
+        (
+          await tx.upload.findMany({
+            where: { merchantId, url: { in: uploaded } },
+            select: { url: true },
+          })
+        ).map((u) => u.url),
+      );
+      c.images.forEach((u, i) => {
+        if (UPLOADED_IMAGE.test(u) && !own.has(u) && !errors[`images[${i}]`])
+          errors[`images[${i}]`] = 'Upload this photo again from your device.';
+      });
+    }
     if (Object.keys(errors).length) throw fieldError(errors);
   }
 }

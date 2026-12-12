@@ -6,7 +6,7 @@ import { PortalHeader } from '../components/portal/PortalHeader';
 import { RevisionBadge, StatusBadge } from '../components/merchant/Badges';
 import { formatDateTime } from '../hooks/useNow';
 import { productContent, type MerchantProduct } from '../data/merchantProducts';
-import { ApiError, errorMessage, toKobo } from '../lib/api';
+import { api, ApiError, errorMessage, toKobo } from '../lib/api';
 import { useMerchantStore, type ProductInput } from '../state/MerchantProductsStore';
 import {
   LIMITS,
@@ -466,23 +466,39 @@ function ImagesCard({
 
 }: {images: string[];error?: string;onChange: (images: string[]) => void;onError: (message: string) => void;}) {
   const inputRef = useRef<HTMLInputElement>(null);
-  // Photos are held as object URLs. They are never revoked because saved
-  // products keep pointing at them; real uploads will replace this.
+  const [uploading, setUploading] = useState(0);
+  // Uploads finish after the user may have removed or reordered photos: add to the latest list.
+  const latest = useRef(images);
+  latest.current = images;
 
-  const addFiles = (files: FileList | null) => {
+  const addFiles = async (files: FileList | null) => {
     if (!files?.length) return;
-    const room = LIMITS.imagesMax - images.length;
-    const accepted: string[] = [];
+    const room = LIMITS.imagesMax - images.length - uploading;
+    const accepted: File[] = [];
     const problems: string[] = [];
     Array.from(files).forEach((f) => {
       if (!LIMITS.imageTypes.includes(f.type)) problems.push(`${f.name} isn’t a JPG, PNG or WebP image.`);else
       if (f.size > LIMITS.imageBytesMax) problems.push(`${f.name} is larger than 5 MB.`);else
       if (accepted.length >= room) problems.push(`You can add up to ${LIMITS.imagesMax} photos.`);else
-      accepted.push(URL.createObjectURL(f));
+      accepted.push(f);
     });
-    onError([...new Set(problems)].join(' '));
-    if (accepted.length) onChange([...images, ...accepted]);
     if (inputRef.current) inputRef.current.value = '';
+    onError([...new Set(problems)].join(' '));
+    // One at a time, so a slow connection still shows steady progress.
+    for (const f of accepted) {
+      setUploading((n) => n + 1);
+      try {
+        const form = new FormData();
+        form.append('file', f);
+        const { url } = await api<{url: string;}>('/merchant/uploads/images', { body: form });
+        onChange([...latest.current, url]);
+      } catch (e) {
+        problems.push(`${f.name}: ${errorMessage(e)}`);
+        onError([...new Set(problems)].join(' '));
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
   };
 
   const errorId = `${fieldIds.images}-error`;
@@ -520,7 +536,7 @@ function ImagesCard({
         </ul>
       }
 
-      {images.length < LIMITS.imagesMax &&
+      {images.length + uploading < LIMITS.imagesMax &&
       <label
         className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20 hover:border-brand ${
         error ? 'border-red-300 bg-red-50/40' : 'border-neutral-300'}`
@@ -528,7 +544,7 @@ function ImagesCard({
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => {
           e.preventDefault();
-          addFiles(e.dataTransfer.files);
+          void addFiles(e.dataTransfer.files);
         }}>
 
           <ImagePlusIcon className="h-6 w-6 text-neutral-600" aria-hidden="true" />
@@ -542,7 +558,7 @@ function ImagesCard({
           type="file"
           multiple
           accept={LIMITS.imageTypes.join(',')}
-          onChange={(e) => addFiles(e.target.files)}
+          onChange={(e) => void addFiles(e.target.files)}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}
           className="sr-only" />
@@ -556,10 +572,11 @@ function ImagesCard({
           {error}
         </p>
       }
-      <p className="mt-3 flex items-start gap-1.5 text-xs text-neutral-600">
-        <InfoIcon className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-        Photos are kept in this browser only until uploads are connected to storage.
-      </p>
+      {uploading > 0 &&
+      <p role="status" className="mt-3 text-sm text-neutral-700" aria-live="polite">
+          Uploading {uploading === 1 ? '1 photo' : `${uploading} photos`}… keep this page open.
+        </p>
+      }
     </Card>);
 
 }
