@@ -235,10 +235,11 @@ export class MerchantProductsService {
         'New products can’t refer to existing variants',
       );
     const submit = !!input.submit;
-    await this.check(c, submit, store.id, null);
     if (submit) this.requireApproved(store.status);
 
     const id = await this.prisma.$transaction(async (tx) => {
+      // Inside the transaction, so the photos it uses stay locked until saved.
+      await this.check(c, submit, store.id, null, tx);
       const product = await tx.product.create({
         data: {
           merchantId: store.id,
@@ -486,12 +487,15 @@ export class MerchantProductsService {
     // Uploaded photos must be this store's own uploads.
     const uploaded = c.images.filter((u) => UPLOADED_IMAGE.test(u));
     if (uploaded.length) {
+      // FOR SHARE: the unused-upload cleanup can't take these photos while
+      // this save is in progress, and won't once it's saved (they're in use).
       const own = new Set(
         (
-          await tx.upload.findMany({
-            where: { merchantId, url: { in: uploaded } },
-            select: { url: true },
-          })
+          await tx.$queryRaw<{ url: string }[]>`
+            SELECT url FROM "Upload"
+            WHERE "merchantId" = ${merchantId}::uuid AND url = ANY(${uploaded}::text[])
+              AND "deletedAt" IS NULL
+            FOR SHARE`
         ).map((u) => u.url),
       );
       c.images.forEach((u, i) => {

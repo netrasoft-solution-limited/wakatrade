@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { Env } from '../config/env';
 import type { ImageType } from './image-type';
@@ -55,6 +55,42 @@ export class StorageService {
           message: 'Photo uploads aren’t set up yet. Please try again later.',
         });
     }
+  }
+
+  /**
+   * Removes a stored file. True when it's gone (including already gone); throws
+   * when the provider couldn't confirm, so the caller can try again later.
+   */
+  async remove(provider: string, providerId: string): Promise<true> {
+    if (provider === 'local') {
+      if (!/^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(providerId))
+        throw new Error('Not a local upload name');
+      await unlink(join(this.dir(), providerId)).catch(
+        (e: NodeJS.ErrnoException) => {
+          if (e.code !== 'ENOENT') throw e;
+        },
+      );
+      return true;
+    }
+    if (provider !== 'publitio')
+      throw new Error(`Unknown provider ${provider}`);
+    if (!this.config.get('PUBLITIO_API_KEY', { infer: true }))
+      throw new Error('Publitio keys are not set');
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(providerId))
+      throw new Error('Not a Publitio file id');
+    const qs = new URLSearchParams(this.auth());
+    const res = await fetch(
+      `${PUBLITIO_API}/files/delete/${encodeURIComponent(providerId)}?${qs.toString()}`,
+      { method: 'DELETE', signal: AbortSignal.timeout(30_000) },
+    );
+    if (res.ok || res.status === 404) return true; // 404: already deleted
+    const body = (await res.json().catch(() => ({}))) as {
+      message?: string;
+      error?: { message?: string };
+    };
+    throw new Error(
+      `HTTP ${res.status}: ${body.error?.message ?? body.message ?? 'no detail'}`,
+    );
   }
 
   /** A locally stored file, or null. Names are server-generated UUIDs. */

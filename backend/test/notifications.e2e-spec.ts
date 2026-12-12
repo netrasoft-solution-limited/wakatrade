@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module';
 import { SessionService } from '../src/auth/session.service';
 import { UsersService } from '../src/auth/users.service';
 import { AcceptanceDeadlineService } from '../src/fulfilment/acceptance-deadline.service';
+import { sweepUntil } from './sweep-helpers';
 import { configureApp } from '../src/main';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
@@ -240,12 +241,12 @@ describe('Merchant notifications', () => {
       where: { ref },
       data: { acceptBy: new Date(Date.now() + 30 * 60_000) },
     });
-    await sweep.sendReminders();
+    await sweepUntil(() => sweep.sendReminders(), ref);
     await prisma.merchantOrder.update({
       where: { ref },
       data: { acceptBy: new Date(Date.now() - 1000) },
     });
-    await sweep.sweep();
+    await sweepUntil(async () => (await sweep.sweep()).cancelled, ref);
 
     // A listing approved by an admin.
     const draft = await prisma.product.create({

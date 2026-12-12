@@ -13,6 +13,7 @@ import { SessionService } from '../src/auth/session.service';
 import { UsersService } from '../src/auth/users.service';
 import { ReservationExpiryService } from '../src/checkout/reservation-expiry.service';
 import { configureApp } from '../src/main';
+import { sweepUntil } from './sweep-helpers';
 import { PrismaService } from '../src/prisma/prisma.service';
 
 const naira = (n: number) => n * 100;
@@ -487,7 +488,9 @@ describe('Cart and checkout', () => {
         data: { holdUntil: new Date(Date.now() - 1000) },
       });
       const expiry = app.get(ReservationExpiryService);
-      expect(await expiry.releaseExpired()).toContain(order.ref);
+      expect(
+        await sweepUntil(() => expiry.releaseExpired(), order.ref),
+      ).toContain(order.ref);
       expect(await expiry.releaseExpired()).not.toContain(order.ref);
 
       expect(

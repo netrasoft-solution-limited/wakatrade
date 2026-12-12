@@ -12,6 +12,7 @@ import { SessionService } from '../src/auth/session.service';
 import { UsersService } from '../src/auth/users.service';
 import { ReservationExpiryService } from '../src/checkout/reservation-expiry.service';
 import { configureApp } from '../src/main';
+import { sweepUntil } from './sweep-helpers';
 import {
   PAYMENT_PROVIDER,
   ProviderError,
@@ -467,7 +468,10 @@ describe('Refunds (sandbox provider)', () => {
       where: { ref },
       data: { holdUntil: new Date(Date.now() - 1000) },
     });
-    await app.get(ReservationExpiryService).releaseExpired();
+    await sweepUntil(
+      () => app.get(ReservationExpiryService).releaseExpired(),
+      ref,
+    );
     await buy(other.auth);
     await pay(reference);
     expect(await orderStatus(ref)).toBe('LATE_PAYMENT_REVIEW');

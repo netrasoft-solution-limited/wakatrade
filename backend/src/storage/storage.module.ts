@@ -24,6 +24,7 @@ import { RateLimiter } from '../common/rate-limit';
 import { PrismaService } from '../prisma/prisma.service';
 import { sniffImage } from './image-type';
 import { StorageService } from './storage.service';
+import { UploadCleanupService } from './upload-cleanup.service';
 
 /** Same limit the product editor states: 5 MB a photo. */
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -121,7 +122,7 @@ export class LocalFilesController {
 
 @Module({
   controllers: [MerchantUploadsController, LocalFilesController],
-  providers: [StorageService],
-  exports: [StorageService],
+  providers: [StorageService, UploadCleanupService],
+  exports: [StorageService, UploadCleanupService],
 })
 export class StorageModule {}

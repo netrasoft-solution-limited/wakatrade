@@ -190,4 +190,58 @@ describe('StorageService', () => {
       response: { code: 'UPLOAD_FAILED' },
     });
   });
+
+  it('deletes from Publitio with a signed DELETE, treating "already gone" as done', async () => {
+    const calls: { url: string; method?: string }[] = [];
+    const replies = [
+      new Response('{}', { status: 200 }),
+      new Response('{}', { status: 404 }),
+    ];
+    jest.spyOn(global, 'fetch').mockImplementation((url, init) => {
+      calls.push({
+        url: url instanceof Request ? url.url : url.toString(),
+        method: init?.method,
+      });
+      return Promise.resolve(replies.shift()!);
+    });
+    const s = service({
+      PUBLITIO_API_KEY: 'key',
+      PUBLITIO_API_SECRET: 'sec',
+      NODE_ENV: 'production',
+    });
+    await expect(s.remove('publitio', 'qAfRRgxx')).resolves.toBe(true);
+    await expect(s.remove('publitio', 'qAfRRgxx')).resolves.toBe(true);
+    const u = new URL(calls[0].url);
+    expect(calls[0].method).toBe('DELETE');
+    expect(u.pathname).toBe('/v1/files/delete/qAfRRgxx');
+    expect(u.searchParams.get('api_signature')).toBe(
+      createHash('sha1')
+        .update(
+          `${u.searchParams.get('api_timestamp')}${u.searchParams.get('api_nonce')}sec`,
+        )
+        .digest('hex'),
+    );
+  });
+
+  it('reports a failed delete so it can be retried, and refuses odd ids', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ message: 'Server busy' }), {
+        status: 500,
+      }),
+    );
+    const s = service({
+      PUBLITIO_API_KEY: 'key',
+      PUBLITIO_API_SECRET: 'sec',
+      NODE_ENV: 'production',
+    });
+    await expect(s.remove('publitio', 'abc')).rejects.toThrow(
+      'HTTP 500: Server busy',
+    );
+    await expect(s.remove('publitio', '../../etc')).rejects.toThrow(
+      'Not a Publitio file id',
+    );
+    await expect(s.remove('local', '../secret.png')).rejects.toThrow(
+      'Not a local upload name',
+    );
+  });
 });

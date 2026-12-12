@@ -11,6 +11,7 @@ import { AppModule } from '../src/app.module';
 import { SessionService } from '../src/auth/session.service';
 import { UsersService } from '../src/auth/users.service';
 import { AcceptanceDeadlineService } from '../src/fulfilment/acceptance-deadline.service';
+import { sweepUntil } from './sweep-helpers';
 import { FulfilmentService } from '../src/fulfilment/fulfilment.service';
 import { configureApp } from '../src/main';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -573,7 +574,9 @@ describe('Merchant fulfilment', () => {
       data: { acceptBy: new Date(Date.now() + 30 * 60_000) },
     });
     const sweep = app.get(AcceptanceDeadlineService);
-    expect(await sweep.sendReminders()).toContain(delRef);
+    expect(await sweepUntil(() => sweep.sendReminders(), delRef)).toContain(
+      delRef,
+    );
     expect(await lastMessage(shops.del.phone)).toContain(
       `Reminder: order ${delRef}`,
     );
@@ -594,7 +597,11 @@ describe('Merchant fulfilment', () => {
     expect((late.body as { code: string }).code).toBe('ACCEPT_WINDOW_CLOSED');
     expect((await sub(shops.del.auth, delRef)).actions).toEqual([]);
 
-    const { cancelled } = await app.get(AcceptanceDeadlineService).sweep();
+    const deadlines = app.get(AcceptanceDeadlineService);
+    const cancelled = await sweepUntil(
+      async () => (await deadlines.sweep()).cancelled,
+      delRef,
+    );
     expect(cancelled).toContain(delRef);
     expect(cancelled).not.toContain(pickRef); // accepted parts are never touched
 

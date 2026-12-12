@@ -14,6 +14,7 @@ import { SessionService } from '../src/auth/session.service';
 import { UsersService } from '../src/auth/users.service';
 import { ReservationExpiryService } from '../src/checkout/reservation-expiry.service';
 import { configureApp } from '../src/main';
+import { sweepUntil } from './sweep-helpers';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 
@@ -367,9 +368,12 @@ describe('Promotions', () => {
       where: { ref: o.ref },
       data: { holdUntil: new Date(Date.now() - 1000) },
     });
-    expect(await app.get(ReservationExpiryService).releaseExpired()).toContain(
-      o.ref,
-    );
+    expect(
+      await sweepUntil(
+        () => app.get(ReservationExpiryService).releaseExpired(),
+        o.ref,
+      ),
+    ).toContain(o.ref);
     expect(await used(s.codeId)).toBe(1);
     const r = await prisma.promotionRedemption.findFirstOrThrow({
       where: { order: { ref: o.ref } },

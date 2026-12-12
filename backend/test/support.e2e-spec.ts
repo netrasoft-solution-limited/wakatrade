@@ -159,6 +159,15 @@ describe('Seller support cases', () => {
   });
 
   afterAll(async () => {
+    // Close this run's cases so the shared database's open inbox doesn't grow run after run.
+    await prisma.supportCase.updateMany({
+      where: { merchantId: { in: [a.id, b.id] }, status: { not: 'RESOLVED' } },
+      data: {
+        status: 'RESOLVED',
+        resolvedAt: new Date(),
+        resolutionNote: 'Closed after tests',
+      },
+    });
     await prisma.product.updateMany({
       where: { merchantId: a.id },
       data: { status: 'ARCHIVED' },

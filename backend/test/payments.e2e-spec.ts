@@ -13,6 +13,7 @@ import { SessionService } from '../src/auth/session.service';
 import { UsersService } from '../src/auth/users.service';
 import { ReservationExpiryService } from '../src/checkout/reservation-expiry.service';
 import { configureApp } from '../src/main';
+import { sweepUntil } from './sweep-helpers';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 
@@ -351,7 +352,10 @@ describe('Payments (sandbox provider)', () => {
       where: { ref: o.ref },
       data: { holdUntil: new Date(Date.now() - 1000) },
     });
-    await app.get(ReservationExpiryService).releaseExpired();
+    await sweepUntil(
+      () => app.get(ReservationExpiryService).releaseExpired(),
+      o.ref,
+    );
     expect((await view(c.auth, o.ref)).paymentStatus).toBe('PAYMENT_FAILED');
     await api()
       .post(`/api/v1/orders/${o.ref}/payments`)
@@ -381,7 +385,10 @@ describe('Payments (sandbox provider)', () => {
       where: { ref: o.ref },
       data: { holdUntil: new Date(Date.now() - 1000) },
     });
-    await app.get(ReservationExpiryService).releaseExpired();
+    await sweepUntil(
+      () => app.get(ReservationExpiryService).releaseExpired(),
+      o.ref,
+    );
     await order(other.auth, ids.last, 1, 3_000); // the released unit is bought
 
     const res = await finish(init.reference, 'success');

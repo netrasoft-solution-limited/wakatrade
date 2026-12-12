@@ -219,6 +219,7 @@ model ProductImage {
   product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId, position])
+  @@index([url])
 }
 
 model Variant {
@@ -506,6 +507,8 @@ model OrderItem {
   discountKobo      BigInt        @default(0)
   merchantOrder     MerchantOrder @relation(fields: [merchantOrderId], references: [id], onDelete: Cascade)
   variant           Variant       @relation(fields: [variantId], references: [id])
+
+  @@index([imageUrl])
 }
 
 enum StatusField {
@@ -1054,18 +1057,25 @@ model PlatformInvite {
 
 /// A file a store uploaded (product photos). Listings may only use their own store's uploads.
 model Upload {
-  id           String   @id @default(uuid()) @db.Uuid
-  merchantId   String   @db.Uuid
-  uploadedById String   @db.Uuid
+  id            String    @id @default(uuid()) @db.Uuid
+  merchantId    String    @db.Uuid
+  uploadedById  String    @db.Uuid
   /// publitio | local
-  provider     String
+  provider      String
   /// The provider's file id (Publitio) or the file name on disk (local).
-  providerId   String
-  url          String   @unique
-  contentType  String
-  bytes        Int
-  createdAt    DateTime @default(now())
-  merchant     Merchant @relation(fields: [merchantId], references: [id])
+  providerId    String
+  url           String    @unique
+  contentType   String
+  bytes         Int
+  createdAt     DateTime  @default(now())
+  /// Set when the cleanup found it unused: no longer usable in listings.
+  deletedAt     DateTime?
+  /// Set once the file is gone from storage too.
+  purgedAt      DateTime?
+  purgeAttempts Int       @default(0)
+  purgeError    String?
+  merchant      Merchant  @relation(fields: [merchantId], references: [id])
 
   @@index([merchantId, createdAt])
+  @@index([deletedAt, purgedAt])
 }

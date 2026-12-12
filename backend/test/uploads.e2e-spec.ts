@@ -11,6 +11,7 @@ import { AppModule } from '../src/app.module';
 import { SessionService } from '../src/auth/session.service';
 import { UsersService } from '../src/auth/users.service';
 import { configureApp } from '../src/main';
+import { UploadCleanupService } from '../src/storage/upload-cleanup.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RedisService } from '../src/redis/redis.service';
 
@@ -174,5 +175,102 @@ describe('Photo uploads', () => {
     });
     await draft(a.auth, [odd]).expect(201);
     await draft(b.auth, [odd]).expect(400);
+  });
+
+  describe('cleanup of unused uploads', () => {
+    const old = new Date(Date.now() - 2 * 86_400_000);
+    const put = async () =>
+      ((await upload(a.auth, PNG).expect(201)).body as { url: string }).url;
+    const age = (url: string) =>
+      prisma.upload.update({ where: { url }, data: { createdAt: old } });
+    const row = (url: string) =>
+      prisma.upload.findUniqueOrThrow({ where: { url } });
+
+    it('removes uploads nothing uses, and keeps photos in listings, edits under review and recent uploads', async () => {
+      const inListing = await put();
+      const inReview = await put();
+      const unused = await put();
+      const recent = await put();
+      const listing = (await draft(a.auth, [inListing]).expect(201)).body as {
+        id: string;
+      };
+      await prisma.productRevision.create({
+        data: {
+          productId: listing.id,
+          content: { images: [inReview], variants: [] },
+        },
+      });
+      for (const u of [inListing, inReview, unused]) await age(u);
+
+      const result = await app.get(UploadCleanupService).run();
+      const unusedRow = await row(unused);
+      expect(result.retired).toContain(unusedRow.id);
+      expect(unusedRow.deletedAt).not.toBeNull();
+      expect(unusedRow.purgedAt).not.toBeNull();
+      await api().get(unused).expect(404); // file gone
+
+      for (const kept of [inListing, inReview, recent]) {
+        expect((await row(kept)).deletedAt).toBeNull();
+        await api().get(kept).expect(200);
+      }
+      // A removed upload can't be put back into a listing.
+      const again = await draft(a.auth, [unused]).expect(400);
+      expect(
+        (again.body as { errors: Record<string, string> }).errors['images[0]'],
+      ).toContain('Upload this photo again');
+    });
+
+    it('never takes a photo while a save that uses it is in progress', async () => {
+      const url = await put();
+      await age(url);
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      let locked!: () => void;
+      const holding = new Promise<void>((r) => (locked = r));
+      // A save in progress: holds FOR SHARE on the upload, like the product check.
+      const save = prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM "Upload" WHERE url = ${url} FOR SHARE`;
+          locked();
+          await gate;
+        },
+        { timeout: 20_000 },
+      );
+      await holding;
+      const during = await app.get(UploadCleanupService).retireUnused();
+      const id = (await row(url)).id;
+      expect(during).not.toContain(id);
+      release();
+      await save;
+      expect((await row(url)).deletedAt).toBeNull();
+    });
+
+    it('retries a file the storage provider couldn’t remove, then gives up', async () => {
+      const u = await prisma.upload.create({
+        data: {
+          merchantId: a.id,
+          uploadedById: (
+            await prisma.user.findFirstOrThrow({
+              where: { email: `upl-a-${tag}@example.test` },
+            })
+          ).id,
+          provider: 'publitio', // no Publitio keys in tests: removal fails
+          providerId: `gone${tag}`,
+          url: `https://wakatrade.publit.io/file/x/${tag}.png`,
+          contentType: 'image/png',
+          bytes: 10,
+          createdAt: old,
+          deletedAt: old,
+        },
+      });
+      const cleanup = app.get(UploadCleanupService);
+      for (let i = 0; i < 6; i++) await cleanup.purgeRetired();
+      const after = await prisma.upload.findUniqueOrThrow({
+        where: { id: u.id },
+      });
+      expect(after.purgedAt).toBeNull();
+      expect(after.purgeAttempts).toBe(5); // stops at the limit
+      expect(after.purgeError).toContain('Publitio keys are not set');
+    });
   });
 });
