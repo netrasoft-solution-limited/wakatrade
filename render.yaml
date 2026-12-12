@@ -53,6 +53,13 @@ services:
         generateValue: true
       - key: BACKGROUND_JOBS
         value: "on"
+      # Email through Resend from the verified wakatrade.netrasoft.co domain.
+      - key: EMAIL_MODE
+        value: resend
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        value: WakaTrade <no-reply@wakatrade.netrasoft.co>
       # Optional: an Anthropic key turns on the AI assistant; without it the menu bot answers.
       - key: ANTHROPIC_API_KEY
         sync: false

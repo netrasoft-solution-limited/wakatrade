@@ -36,7 +36,7 @@ The website sends every `/api/...` request through Vercel to Render, so the brow
 ## Email (Resend)
 The test site starts with `EMAIL_MODE=simulated`: emails aren't sent, and the sign-up and reset screens show "Fill code (test site)". To send real emails:
 1. In Resend, create an API key, and verify a domain you own (**Domains → Add domain**, then add the DNS records it shows). Without a domain, Resend only delivers to your own Resend account email.
-2. In Render (**wakatrade-api → Environment**), set `EMAIL_MODE` = `resend`, `RESEND_API_KEY` = your key, `EMAIL_FROM` = e.g. `WakaTrade <hello@yourdomain>`.
+2. In Render (**wakatrade-api → Environment**), set `EMAIL_MODE` = `resend`, `RESEND_API_KEY` = your key, `EMAIL_FROM` = `WakaTrade <no-reply@wakatrade.netrasoft.co>` (the domain verified in Resend).
 
 ## Trying it
 - **Customers:** "Continue with WhatsApp" shows a WhatsApp simulator. Or use the SMS code and tap "Fill code".
