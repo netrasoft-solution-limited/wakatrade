@@ -13,7 +13,7 @@ Everything deploys from GitHub: `netrasoft-solution-limited/wakatrade`.
 
 ## 1. Neon (database)
 1. Create a project called `wakatrade`, region **Europe (Frankfurt)** to sit next to the Render API.
-2. Open **Connect** and copy the connection string. **Turn "Connection pooling" off**, because migrations need the direct connection. It looks like `postgresql://…@ep-….eu-central-1.aws.neon.tech/neondb?sslmode=require`.
+2. Open **Connect** and copy the connection string. Prefer **Connection pooling off** (the direct connection). A pooled (`-pooler`) string also works: the start script skips Prisma's migration lock, which pooled connections can leave stuck, since only one API instance runs. It looks like `postgresql://…@ep-….eu-central-1.aws.neon.tech/neondb?sslmode=require`.
 
 ## 2. Render (API and Redis)
 1. Click **New → Blueprint**, choose the `wakatrade` repository (give Render access to the `netrasoft-solution-limited` organisation if asked), and click Apply.
