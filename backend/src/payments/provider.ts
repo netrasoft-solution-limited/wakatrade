@@ -68,7 +68,20 @@ export interface PaymentProvider {
   refund(input: RefundInput): Promise<RefundResult>;
   /** Server-to-server status check; the only thing trusted to mark a refund done. */
   fetchRefund(providerRef: string): Promise<RefundResult>;
+  /** Nigerian banks that can receive payouts. */
+  listBanks(): Promise<Bank[]>;
+  /**
+   * The account holder's name for an account number at a bank (Paystack
+   * "resolve account"), so merchants confirm they typed the right account.
+   * Throws ProviderError (rejected) when no such account exists.
+   */
+  resolveAccount(
+    accountNumber: string,
+    bankCode: string,
+  ): Promise<{ accountName: string }>;
 }
+
+export type Bank = { code: string; name: string };
 
 export const PAYMENT_PROVIDER = Symbol('PAYMENT_PROVIDER');
 

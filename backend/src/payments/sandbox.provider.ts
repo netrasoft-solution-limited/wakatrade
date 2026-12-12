@@ -4,6 +4,7 @@ import { randomToken } from '../common/crypto';
 import type { RedisService } from '../redis/redis.service';
 import {
   ProviderError,
+  type Bank,
   type InitializeInput,
   type PaymentProvider,
   type RefundInput,
@@ -35,6 +36,21 @@ const refundedKey = (reference: string) => `sandbox:refunded:${reference}`;
  * transaction records, hosts a payment page, and signs webhooks the same way,
  * so the rest of the system can't tell the difference.
  */
+const SANDBOX_BANKS: Bank[] = [
+  { code: '044', name: 'Access Bank' },
+  { code: '011', name: 'First Bank of Nigeria' },
+  { code: '070', name: 'Fidelity Bank' },
+  { code: '058', name: 'Guaranty Trust Bank' },
+  { code: '50211', name: 'Kuda Bank' },
+  { code: '50515', name: 'Moniepoint MFB' },
+  { code: '999992', name: 'OPay Digital Services Limited (OPay)' },
+  { code: '999991', name: 'PalmPay' },
+  { code: '232', name: 'Sterling Bank' },
+  { code: '033', name: 'United Bank For Africa' },
+  { code: '035', name: 'Wema Bank' },
+  { code: '057', name: 'Zenith Bank' },
+];
+
 export class SandboxProvider implements PaymentProvider {
   readonly name = 'sandbox';
 
@@ -131,6 +147,26 @@ export class SandboxProvider implements PaymentProvider {
 
   async fetchRefund(providerRef: string): Promise<RefundResult> {
     return this.refundResult(providerRef, await this.loadRefund(providerRef));
+  }
+
+  /** A few real Nigerian banks with their CBN/NIP codes, for testing payout accounts. */
+  listBanks(): Promise<Bank[]> {
+    return Promise.resolve(SANDBOX_BANKS);
+  }
+
+  /** Any 10 digits resolve to a test name, except 0000000000 (not found). */
+  resolveAccount(accountNumber: string, bankCode: string) {
+    if (
+      !/^\d{10}$/.test(accountNumber) ||
+      accountNumber === '0000000000' ||
+      !SANDBOX_BANKS.some((b) => b.code === bankCode)
+    )
+      return Promise.reject(
+        new ProviderError('Could not resolve account name', true),
+      );
+    return Promise.resolve({
+      accountName: `SANDBOX ACCOUNT ${accountNumber.slice(-4)}`,
+    });
   }
 
   private refundResult(id: string, r: SandboxRefund): RefundResult {

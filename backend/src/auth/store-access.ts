@@ -39,3 +39,27 @@ export async function storeFor(
     });
   return memberships[0].merchant;
 }
+
+/**
+ * The store plus this user's role in it. Settings that change who can act for
+ * the store or where its money goes are for owners only.
+ */
+export async function membershipFor(
+  prisma: PrismaService,
+  user: AuthUser,
+  slug?: string,
+) {
+  const store = await storeFor(prisma, user, slug);
+  const m = await prisma.merchantMember.findUniqueOrThrow({
+    where: { merchantId_userId: { merchantId: store.id, userId: user.id } },
+  });
+  return { store, role: m.role };
+}
+
+export function requireOwner(role: string) {
+  if (role !== 'OWNER')
+    throw new ForbiddenException({
+      code: 'OWNER_ONLY',
+      message: 'Only the store owner can change this.',
+    });
+}

@@ -219,6 +219,11 @@ export class SandboxPaymentsController {
             ),
     },
   ],
-  exports: [PaymentsService, RefundsService, RefundSweepService],
+  exports: [
+    PaymentsService,
+    RefundsService,
+    RefundSweepService,
+    PAYMENT_PROVIDER,
+  ],
 })
 export class PaymentsModule {}

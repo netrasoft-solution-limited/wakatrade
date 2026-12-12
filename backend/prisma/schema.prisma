@@ -89,10 +89,19 @@ model Merchant {
   reviewedById    String?        @db.Uuid
   /// Shown to the merchant: why the application was rejected, or a note on approval.
   reviewNote      String?
+  /// Shown on the store page.
+  description     String?
+  // Where payouts go (PRD §11.3). The name comes from the bank (Paystack resolve), not the merchant.
+  payoutBankCode      String?
+  payoutBankName      String?
+  payoutAccountNumber String?
+  payoutAccountName   String?
+  payoutVerifiedAt    DateTime?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
   members         MerchantMember[]
+  invites         StaffInvite[]
   deliveryRates   DeliveryRate[]
   products        Product[]
   variants        Variant[]
@@ -110,6 +119,25 @@ model MerchantMember {
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([merchantId, userId])
+}
+
+/// An emailed invitation to join a store's team. The link (token) proves the
+/// invitee receives mail at `email`; only the hash is stored.
+model StaffInvite {
+  id          String     @id @default(uuid()) @db.Uuid
+  merchantId  String     @db.Uuid
+  email       String
+  name        String
+  role        MemberRole @default(STAFF)
+  tokenHash   String     @unique
+  invitedById String     @db.Uuid
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime   @default(now())
+  merchant    Merchant   @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([merchantId, createdAt])
 }
 
 /// Merchant-managed delivery fee by Nigerian state (PRD §12). Unlisted states aren't served.

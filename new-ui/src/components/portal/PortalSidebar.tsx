@@ -113,7 +113,7 @@ export function PortalSidebar({ variant = 'merchant', badges = {} }: PortalSideb
 
           <div className="mt-auto flex flex-col gap-1 border-t border-line pb-5 pt-4">
             <SidebarLink item={{ label: 'Help', icon: InfoIcon }} />
-            <SidebarLink item={{ label: 'Settings', icon: SettingsIcon }} />
+            <SidebarLink item={{ label: 'Settings', icon: SettingsIcon, to: admin ? undefined : '/merchant/settings' }} />
             <SignedInAs admin={admin} />
           </div>
         </div>

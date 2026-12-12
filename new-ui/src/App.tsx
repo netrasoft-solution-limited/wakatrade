@@ -9,6 +9,8 @@ import { MerchantFinance } from './pages/MerchantFinance';
 import { MerchantOrderDetail } from './pages/MerchantOrderDetail';
 import { MerchantOrders } from './pages/MerchantOrders';
 import { MerchantOverview } from './pages/MerchantOverview';
+import { MerchantSettings } from './pages/MerchantSettings';
+import { StaffInviteAccept } from './pages/StaffInviteAccept';
 import { MerchantProductEditor } from './pages/MerchantProductEditor';
 import { MerchantProducts } from './pages/MerchantProducts';
 import { ProductPage } from './pages/ProductPage';
@@ -65,11 +67,13 @@ export function App() {
             <Route path="/account" element={<AccountPage />} />
             <Route path="/staff/login" element={<StaffLogin />} />
             <Route path="/staff/reset" element={<StaffResetPassword />} />
+            <Route path="/staff/invite/:token" element={<StaffInviteAccept />} />
             <Route path="/sell" element={<SellPage />} />
 
             <Route path="/merchant" element={<MerchantArea />}>
               <Route index element={<Navigate to="/merchant/overview" replace />} />
               <Route path="overview" element={<MerchantOverview />} />
+              <Route path="settings" element={<MerchantSettings />} />
               <Route path="products" element={<MerchantProducts />} />
               <Route path="products/new" element={<MerchantProductEditor />} />
               <Route path="products/:id/edit" element={<MerchantProductEditor />} />

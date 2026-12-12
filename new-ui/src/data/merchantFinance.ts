@@ -45,13 +45,15 @@ export const typeLabels: Record<LedgerType, string> = {
   payout: 'Payout'
 };
 
-/** Settlement account details aren't collected yet (PRD §8.1); payouts name it generically. */
-export const settlementAccount = 'your settlement account';
+/** "GTBank ••••••1234" from Settings → Payouts, or a prompt when none is set yet. */
+export const settlementAccount = (f?: ApiFinance | null) =>
+f?.payoutAccount ? `${f.payoutAccount.bankName} ${f.payoutAccount.accountNumber}` : 'your payout account (add it in Settings)';
 
 /* ---------- From the API (GET /merchant/finance) ---------- */
 
 export type ApiFinance = {
   store: {slug: string;name: string;};
+  payoutAccount: {bankName: string;accountNumber: string;accountName: string;} | null;
   balances: {pendingKobo: number;readyKobo: number;paidOutKobo: number;};
   entries: {
     id: string;
@@ -87,7 +89,7 @@ f.payouts.map((p) => ({
   ref: p.ref,
   date: p.paidAt ?? p.scheduledFor,
   status: p.status === 'PAID' ? 'paid' : 'scheduled',
-  account: settlementAccount,
+  account: settlementAccount(f),
   amount: naira(p.amountKobo),
   entries: p.entries
 }));

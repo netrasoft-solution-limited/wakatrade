@@ -97,7 +97,7 @@ export function MerchantFinance() {
               highlight
               note={
               next ?
-              `To ${settlementAccount} on ${longDate.format(new Date(next.date))}, once settlement is confirmed.` :
+              `To ${settlementAccount(res.data)} on ${longDate.format(new Date(next.date))}, once settlement is confirmed.` :
               'Completed orders appear here before each payout.'
               } />
 
@@ -105,7 +105,7 @@ export function MerchantFinance() {
               icon={<LandmarkIcon className="h-4 w-4" aria-hidden="true" />}
               label={`Paid out · last ${days} days`}
               amount={summary.paidOut}
-              note={`Sent to ${settlementAccount}.`} />
+              note={`Sent to ${settlementAccount(res.data)}.`} />
 
           </div>
 

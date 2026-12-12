@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import {
   CHANNELS,
   ProviderError,
+  type Bank,
   type InitializeInput,
   type RefundInput,
   type RefundResult,
@@ -104,6 +105,22 @@ export class PaystackProvider implements PaymentProvider {
       currency: data.currency,
       paidAt: data.paid_at ? new Date(data.paid_at) : undefined,
     };
+  }
+
+  async listBanks(): Promise<Bank[]> {
+    const banks = await this.call<
+      { name: string; code: string; active: boolean; is_deleted?: boolean }[]
+    >('/bank?country=nigeria&currency=NGN&perPage=200');
+    return banks
+      .filter((b) => b.active && !b.is_deleted)
+      .map((b) => ({ code: b.code, name: b.name }));
+  }
+
+  async resolveAccount(accountNumber: string, bankCode: string) {
+    const data = await this.call<{ account_name: string }>(
+      `/bank/resolve?account_number=${encodeURIComponent(accountNumber)}&bank_code=${encodeURIComponent(bankCode)}`,
+    );
+    return { accountName: data.account_name };
   }
 
   async refund(input: RefundInput): Promise<RefundResult> {

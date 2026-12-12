@@ -27,7 +27,13 @@ import {
 import { AuthGuard, CurrentUser, Roles } from '../auth/guards';
 import type { AuthUser } from '../auth/session.service';
 import { NIGERIAN_STATES } from '../common/nigeria';
+import { PaymentsModule } from '../payments/payments.controller';
 import { MerchantApplications } from './merchant-applications.service';
+import {
+  StaffInvitesController,
+  StoreSettingsController,
+} from './store-settings.controller';
+import { StoreSettingsService } from './store-settings.service';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -162,7 +168,13 @@ export class AdminMerchantsController {
 }
 
 @Module({
-  controllers: [MerchantApplicationsController, AdminMerchantsController],
-  providers: [MerchantApplications],
+  imports: [PaymentsModule],
+  controllers: [
+    MerchantApplicationsController,
+    AdminMerchantsController,
+    StoreSettingsController,
+    StaffInvitesController,
+  ],
+  providers: [MerchantApplications, StoreSettingsService],
 })
 export class MerchantsModule {}

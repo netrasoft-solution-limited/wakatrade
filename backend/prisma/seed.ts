@@ -18,6 +18,13 @@ const prisma = new PrismaClient();
 const DEV_STAFF_PASSWORD = 'wakatrade-dev-2026';
 const naira = (n: number) => BigInt(n) * 100n;
 
+/** What each sample store sells (Settings → Store). */
+const SELLS: Record<string, string> = {
+  'gadgethub-ng': 'Phones, audio and computer accessories',
+  'abuja-tech-plaza': 'Wearables, headsets and cables',
+  'iya-basira-provisions': 'Drinks, tea and snacks',
+};
+
 const categories = [
   'Audio',
   'Computer Accessories',
@@ -442,6 +449,8 @@ export async function main() {
         submittedAt: new Date('2026-08-28T09:00:00Z'),
         reviewedAt: new Date('2026-09-01T09:00:00Z'),
         pickupAddress: m.pickup,
+        businessAddress: m.pickup ?? `${m.city}, ${m.state}`,
+        sells: SELLS[m.slug] ?? 'General goods',
         members: { create: [{ userId: owner.id, role: MemberRole.OWNER }] },
         deliveryRates: {
           create: m.rates.map(([state, fee, etaText]) => ({

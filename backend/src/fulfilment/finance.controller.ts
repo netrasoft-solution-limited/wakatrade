@@ -43,7 +43,7 @@ export class MerchantFinanceController {
   async ledger(@CurrentUser() user: AuthUser, @Query() q: FinanceQuery) {
     const store = await storeFor(this.prisma, user, q.store);
     const since = new Date(Date.now() - (q.days ?? 90) * 86_400_000);
-    const [entries, payouts, totals] = await Promise.all([
+    const [entries, payouts, totals, account] = await Promise.all([
       this.prisma.ledgerEntry.findMany({
         where: { merchantId: store.id, createdAt: { gte: since } },
         orderBy: { createdAt: 'desc' },
@@ -64,11 +64,27 @@ export class MerchantFinanceController {
         where: { merchantId: store.id },
         _sum: { amountKobo: true },
       }),
+      this.prisma.merchant.findUniqueOrThrow({
+        where: { id: store.id },
+        select: {
+          payoutBankName: true,
+          payoutAccountNumber: true,
+          payoutAccountName: true,
+        },
+      }),
     ]);
     const sum = (s: string) =>
       kobo(totals.find((t) => t.status === s)?._sum.amountKobo ?? 0n);
     return {
       store: { slug: store.slug, name: store.name },
+      /** Where payouts go (Settings → Payouts); account number masked. */
+      payoutAccount: account.payoutAccountNumber
+        ? {
+            bankName: account.payoutBankName,
+            accountNumber: `••••••${account.payoutAccountNumber.slice(-4)}`,
+            accountName: account.payoutAccountName,
+          }
+        : null,
       balances: {
         /** Orders in progress or within their return window: not payable yet. */
         pendingKobo: sum('PENDING'),

@@ -92,6 +92,13 @@ npm run test:e2e         # needs the seeded database
 | POST | `/auth/password/reset` | `{ email, code, password }` (≥ 10 characters) — sets the password, signs out every session, emails a notice. Audited |
 | POST | `/merchant/applications` | Signed-in customer with a verified phone. Business details, `email` + `emailCode`, `password` → store `PENDING_VERIFICATION`, owner gets the MERCHANT role. Drafts allowed; submitting listings waits for approval |
 | GET | `/merchant/applications/mine` | The user's store application(s) and status |
+| GET | `/merchant/overview` | `?period=today|7d|30d` — attention counts, sales vs previous period, daily sales, top products, low stock, balances, recent orders (Lagos days; paid, non-rejected sales) |
+| GET | `/merchant/settings` | Store profile, delivery rates and pickup, team and pending invites, payout account (masked). Any team member |
+| PUT | `/merchant/settings/profile`, `/delivery` | Owners only (403 `OWNER_ONLY`). Delivery replaces all rates (≤ ₦50,000 each, no duplicate states; delivery or pickup required). Audited |
+| POST | `/merchant/settings/team/invites` | Owners. `{ name, email }` — emails a 7-day link; `DELETE …/invites/:id` withdraws; `DELETE …/members/:userId` removes staff and signs them out. Audited |
+| GET/POST | `/staff-invites/:token`, `/staff-invites/:token/accept` | Public. Open an invitation; accept with a new password (or the existing one). 410 once used, withdrawn or expired |
+| GET | `/merchant/settings/payout/banks` | Banks from Paystack (sandbox: a fixed list) |
+| POST/PUT | `/merchant/settings/payout/resolve`, `/merchant/settings/payout` | Owners. `{ bankCode, accountNumber }` — name from Paystack account resolve; saving alerts every owner by email and WhatsApp. Audited |
 | GET | `/admin/merchants` | Admin. `?status=` (`PENDING_VERIFICATION` oldest first), with counts per status |
 | GET | `/admin/merchants/:id` | Application details, owner and team with verified phone/email |
 | POST | `/admin/merchants/:id/approve` | `{ note? }`; `/reject` needs `{ reason }`. Audited; the owner is told by email and WhatsApp. 409 if already decided |
