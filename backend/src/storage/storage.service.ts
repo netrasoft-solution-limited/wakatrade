@@ -13,8 +13,6 @@ import type { Env } from '../config/env';
 import type { ImageType } from './image-type';
 
 const PUBLITIO_API = 'https://api.publit.io/v1';
-/** Where Publitio serves files; listings accept https photos from here only. */
-export const PUBLITIO_MEDIA = 'https://media.publit.io/';
 /** Path the API serves locally stored files from (development and tests only). */
 export const LOCAL_FILES_PATH = '/api/v1/files/';
 
@@ -121,29 +119,23 @@ export class StorageService {
       `photo.${type.ext}`,
     );
 
-    let body: {
-      success?: boolean;
-      id?: string;
-      url_preview?: string;
-      message?: string;
-      error?: { message?: string };
-    };
+    let stored: Stored;
     try {
       const res = await fetch(`${PUBLITIO_API}/files/create?${qs.toString()}`, {
         method: 'POST',
         body: form,
         signal: AbortSignal.timeout(60_000),
       });
-      body = (await res.json()) as typeof body;
-      if (
-        !res.ok ||
-        !body.success ||
-        !body.id ||
-        !body.url_preview?.startsWith(PUBLITIO_MEDIA)
-      )
+      const body = (await res.json()) as Record<string, unknown>;
+      const url = publicUrl(body);
+      const id = typeof body.id === 'string' ? body.id : null;
+      if (!res.ok || body.success === false || !id || !url) {
+        const err = body.error as { message?: string } | undefined;
         throw new Error(
-          `HTTP ${res.status}: ${body.error?.message ?? body.message ?? 'unexpected response'}`,
+          `HTTP ${res.status}: ${err?.message ?? (body.message as string) ?? 'unexpected response'} — reply had ${describeReply(body)}`,
         );
+      }
+      stored = { provider: 'publitio', providerId: id, url };
     } catch (e) {
       this.logger.error(`Publitio upload failed: ${String(e)}`);
       throw new HttpException(
@@ -154,6 +146,34 @@ export class StorageService {
         HttpStatus.BAD_GATEWAY,
       );
     }
-    return { provider: 'publitio', providerId: body.id, url: body.url_preview };
+    return stored;
   }
+}
+
+/**
+ * The public address of an uploaded file. Prefer the preview URL; any https
+ * address will do (accounts can serve from their own domain). Never the
+ * download URL, which carries an access token.
+ */
+function publicUrl(body: Record<string, unknown>): string | null {
+  for (const key of ['url_preview', 'url']) {
+    const v = body[key];
+    if (typeof v === 'string' && /^https:\/\/[^\s"'<>]{8,500}$/.test(v))
+      return v;
+    // Some accounts return protocol-relative or http addresses: serve over https.
+    if (typeof v === 'string' && /^(https?:)?\/\/[^\s"'<>]{8,500}$/.test(v))
+      return `https:${v.replace(/^https?:/, '')}`;
+  }
+  return null;
+}
+
+/** Field names and URL hosts only, so a failed reply can be diagnosed from logs without leaking tokens. */
+function describeReply(body: Record<string, unknown>) {
+  const parts = Object.keys(body).slice(0, 40);
+  const preview = body.url_preview;
+  const host =
+    typeof preview === 'string'
+      ? (preview.match(/^[a-z]*:?\/\/[^/]+/i)?.[0] ?? preview.slice(0, 40))
+      : String(preview);
+  return `fields [${parts.join(', ')}], success=${String(body.success)}, id=${typeof body.id}, url_preview host=${host}`;
 }

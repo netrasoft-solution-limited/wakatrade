@@ -91,6 +91,82 @@ describe('StorageService', () => {
     expect(file.size).toBe(PNG.length);
   });
 
+  it.each([
+    [
+      'a custom domain, no success flag',
+      { id: 'a1', url_preview: 'https://cdn.example-shop.com/file/a1.png' },
+      'https://cdn.example-shop.com/file/a1.png',
+    ],
+    [
+      'a protocol-relative address',
+      {
+        success: true,
+        id: 'a2',
+        url_preview: '//media.publit.io/file/f/a2.png',
+      },
+      'https://media.publit.io/file/f/a2.png',
+    ],
+    [
+      'an http address',
+      {
+        success: true,
+        id: 'a3',
+        url_preview: 'http://media.publit.io/file/a3.png',
+      },
+      'https://media.publit.io/file/a3.png',
+    ],
+  ])('accepts a successful reply with %s', async (_label, reply, url) => {
+    jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify(reply), { status: 201 }));
+    const s = service({
+      PUBLITIO_API_KEY: 'k',
+      PUBLITIO_API_SECRET: 's',
+      PUBLITIO_FOLDER_ID: '',
+      NODE_ENV: 'production',
+    });
+    await expect(s.putImage(PNG, sniffImage(PNG)!, 't')).resolves.toMatchObject(
+      { url },
+    );
+  });
+
+  it('never uses the download address, and logs what a puzzling reply contained', async () => {
+    jest.spyOn(global, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          code: 201,
+          message: 'File uploaded',
+          id: 'z',
+          url_download: 'https://media.publit.io/download/z.png?at=SECRET',
+        }),
+        { status: 201 },
+      ),
+    );
+    const logged: string[] = [];
+    const s = service({
+      PUBLITIO_API_KEY: 'k',
+      PUBLITIO_API_SECRET: 's',
+      PUBLITIO_FOLDER_ID: '',
+      NODE_ENV: 'production',
+    });
+    jest
+      .spyOn(
+        (s as unknown as { logger: { error: (m: string) => void } }).logger,
+        'error',
+      )
+      .mockImplementation((m) => {
+        logged.push(m);
+      });
+    await expect(s.putImage(PNG, sniffImage(PNG)!, 't')).rejects.toMatchObject({
+      response: { code: 'UPLOAD_FAILED' },
+    });
+    expect(logged[0]).toContain(
+      'fields [success, code, message, id, url_download]',
+    );
+    expect(logged[0]).not.toContain('SECRET');
+  });
+
   it('turns a Publitio failure into a polite retry message', async () => {
     jest.spyOn(global, 'fetch').mockResolvedValue(
       new Response(
