@@ -12,6 +12,7 @@ import { MerchantCustomerDetail } from './pages/MerchantCustomerDetail';
 import { MerchantCustomers } from './pages/MerchantCustomers';
 import { MerchantOverview } from './pages/MerchantOverview';
 import { MerchantSettings } from './pages/MerchantSettings';
+import { MerchantShipments } from './pages/MerchantShipments';
 import { StaffInviteAccept } from './pages/StaffInviteAccept';
 import { MerchantProductEditor } from './pages/MerchantProductEditor';
 import { MerchantProducts } from './pages/MerchantProducts';
@@ -77,6 +78,7 @@ export function App() {
               <Route path="overview" element={<MerchantOverview />} />
               <Route path="settings" element={<MerchantSettings />} />
               <Route path="customers" element={<MerchantCustomers />} />
+              <Route path="shipments" element={<MerchantShipments />} />
               <Route path="customers/:id" element={<MerchantCustomerDetail />} />
               <Route path="products" element={<MerchantProducts />} />
               <Route path="products/new" element={<MerchantProductEditor />} />

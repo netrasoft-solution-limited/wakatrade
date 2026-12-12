@@ -29,6 +29,7 @@ import { AcceptanceDeadlineService } from './acceptance-deadline.service';
 import { MerchantFinanceController } from './finance.controller';
 import { MerchantCustomersController } from './customers.controller';
 import { MerchantOverviewController } from './overview.controller';
+import { MerchantShipmentsController } from './shipments.controller';
 import { FulfilmentService, TABS, type Tab } from './fulfilment.service';
 import { REJECT_REASONS, type RejectReason } from './transitions';
 
@@ -206,6 +207,7 @@ function checkRef(ref: string) {
     MerchantFinanceController,
     MerchantOverviewController,
     MerchantCustomersController,
+    MerchantShipmentsController,
   ],
   providers: [FulfilmentService, AcceptanceDeadlineService],
   exports: [FulfilmentService, AcceptanceDeadlineService],
