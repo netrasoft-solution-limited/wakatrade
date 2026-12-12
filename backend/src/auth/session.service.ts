@@ -15,6 +15,8 @@ export type AuthUser = {
   email: string | null;
   roles: Role[];
   sessionId: string;
+  /** How this session was started; staff areas need `password` (shorter-lived). */
+  method: LoginMethod;
 };
 
 export type LoginMethod = 'whatsapp_link' | 'sms_otp' | 'password';
@@ -85,7 +87,16 @@ export class SessionService {
       email: user.email,
       roles: user.roles.map((r) => r.role),
       sessionId: session.id,
+      method: session.method as LoginMethod,
     };
+  }
+
+  /** Signs the user out everywhere, e.g. after a password reset. */
+  async revokeAllFor(userId: string) {
+    await this.prisma.session.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
   }
 
   async revoke(sessionId: string) {

@@ -11,7 +11,8 @@ export function StaffGate({ role, children }: {role: Role;children: ReactNode;})
   const location = useLocation();
   if (auth.user === undefined)
   return <div className="flex min-h-screen items-center justify-center bg-canvas font-sans text-sm text-neutral-600">Loading…</div>;
-  if (!auth.user)
+  // Staff areas need a staff sign-in (email + password), not a phone sign-in.
+  if (!auth.user || auth.user.sessionMethod !== 'password')
   return <Navigate to={`/staff/login?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   if (!auth.user.roles.includes(role))
   return (

@@ -87,6 +87,14 @@ npm run test:e2e         # needs the seeded database
 | POST | `/admin/refunds/:id/retry` | `{ note }` — resend a `NEEDS_REVIEW`/`FAILED` refund after checking the provider dashboard. Audited |
 | POST | `/admin/refunds/:id/link` | `{ providerRef, note }` — attach a refund the provider did create; then verified with the provider. Audited |
 | POST | `/admin/refunds/:id/send-now` | `{ note }` — skip the late-payment grace period. Audited |
+| POST | `/auth/email/code` | Signed in. `{ email }` — 6-digit code (15 min, single use, 5 tries) proving the user receives mail there. 409 `EMAIL_IN_USE` if another account has it |
+| POST | `/auth/password/forgot` | `{ email }` — emails a reset code to merchant/staff accounts; same answer whether or not the address exists |
+| POST | `/auth/password/reset` | `{ email, code, password }` (≥ 10 characters) — sets the password, signs out every session, emails a notice. Audited |
+| POST | `/merchant/applications` | Signed-in customer with a verified phone. Business details, `email` + `emailCode`, `password` → store `PENDING_VERIFICATION`, owner gets the MERCHANT role. Drafts allowed; submitting listings waits for approval |
+| GET | `/merchant/applications/mine` | The user's store application(s) and status |
+| GET | `/admin/merchants` | Admin. `?status=` (`PENDING_VERIFICATION` oldest first), with counts per status |
+| GET | `/admin/merchants/:id` | Application details, owner and team with verified phone/email |
+| POST | `/admin/merchants/:id/approve` | `{ note? }`; `/reject` needs `{ reason }`. Audited; the owner is told by email and WhatsApp. 409 if already decided |
 | GET | `/admin/support/handovers` | Admin or support. Chats the assistant passed to a person (`?status=OPEN` default, or `RESOLVED`) |
 | GET | `/admin/support/handovers/:id` | Reason, summary, recent orders and the chat (last 24 h before the handover onwards) |
 | POST | `/admin/support/handovers/:id/reply` | `{ text }` — message the customer on WhatsApp. Audited |
@@ -143,7 +151,14 @@ Payment-hold expiry, acceptance deadlines and refunds run every 30 s in each API
 - **Explicit confirmation:** the order is refused with `TOTAL_CHANGED` and a fresh quote unless `expectedTotalKobo` matches what the server calculates.
 - **Snapshots:** each order item stores its price, SKU and commission rate at order time; commission is never shown to customers.
 
+### Email (`src/messaging/email.service.ts`)
+
+`EMAIL_MODE=simulated` (default outside production) stores emails in the `Message` table instead of sending; `GET /dev/email/messages?email=` reads them (not registered in production). `EMAIL_MODE=resend` sends through Resend with `RESEND_API_KEY` and `EMAIL_FROM`. Resend's test sender `onboarding@resend.dev` only delivers to your own Resend account address; verify a domain in Resend to email anyone.
+
 ### Sessions
+
+Staff areas (routes whose roles don't include `CUSTOMER`) need a staff sign-in (email + password, `STAFF_SESSION_HOURS`); a phone session gets 401 `STAFF_SIGN_IN_REQUIRED`, even for a merchant. Staff sign-in also needs a verified email.
+
 
 Login sets an `httpOnly`, `SameSite=Lax` cookie (`wt_session`); other clients may send `Authorization: Bearer <token>`. Only a SHA-256 of the token is stored. Customers stay signed in for 30 days, staff for 12 hours.
 

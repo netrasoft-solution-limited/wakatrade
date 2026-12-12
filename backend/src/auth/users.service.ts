@@ -45,12 +45,14 @@ export class UsersService {
       phone: user.phone,
       email: user.email,
       phoneVerified: user.phoneVerifiedAt !== null,
+      emailVerified: user.emailVerifiedAt !== null,
       roles: user.roles.map((r) => r.role),
       merchants: user.memberships.map((m) => ({
         id: m.merchant.id,
         slug: m.merchant.slug,
         name: m.merchant.name,
         role: m.role,
+        status: m.merchant.status,
       })),
     };
   }

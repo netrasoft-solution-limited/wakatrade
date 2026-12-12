@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { MerchantStatusBanner } from './components/merchant/MerchantStatusBanner';
 import { StaffGate } from './components/portal/StaffGate';
 import { AccountPage } from './pages/AccountPage';
 import { CartPage } from './pages/CartPage';
@@ -11,9 +12,13 @@ import { MerchantProductEditor } from './pages/MerchantProductEditor';
 import { MerchantProducts } from './pages/MerchantProducts';
 import { ProductPage } from './pages/ProductPage';
 import { SearchPage } from './pages/SearchPage';
+import { SellPage } from './pages/SellPage';
 import { StaffLogin } from './pages/StaffLogin';
+import { StaffResetPassword } from './pages/StaffResetPassword';
 import { Storefront } from './pages/Storefront';
 import { AdminAudit } from './pages/admin/AdminAudit';
+import { AdminMerchantReview } from './pages/admin/AdminMerchantReview';
+import { AdminMerchants } from './pages/admin/AdminMerchants';
 import { AdminModeration } from './pages/admin/AdminModeration';
 import { AdminReview } from './pages/admin/AdminReview';
 import { AuthProvider } from './state/AuthStore';
@@ -25,6 +30,7 @@ function MerchantArea() {
   return (
     <StaffGate role="MERCHANT">
       <MerchantProductsProvider>
+        <MerchantStatusBanner />
         <Outlet />
       </MerchantProductsProvider>
     </StaffGate>);
@@ -57,6 +63,8 @@ export function App() {
             <Route path="/orders/:ref" element={<CustomerOrderPage />} />
             <Route path="/account" element={<AccountPage />} />
             <Route path="/staff/login" element={<StaffLogin />} />
+            <Route path="/staff/reset" element={<StaffResetPassword />} />
+            <Route path="/sell" element={<SellPage />} />
 
             <Route path="/merchant" element={<MerchantArea />}>
               <Route index element={<Navigate to="/merchant/orders" replace />} />
@@ -72,6 +80,8 @@ export function App() {
               <Route index element={<Navigate to="/admin/moderation" replace />} />
               <Route path="moderation" element={<AdminModeration />} />
               <Route path="moderation/:id" element={<AdminReview />} />
+              <Route path="merchants" element={<AdminMerchants />} />
+              <Route path="merchants/:id" element={<AdminMerchantReview />} />
               <Route path="audit" element={<AdminAudit />} />
             </Route>
 

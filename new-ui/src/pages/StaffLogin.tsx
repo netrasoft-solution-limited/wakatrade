@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { DEV_TOOLS } from '../lib/devTools';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { LockIcon, ShoppingBasketIcon } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
 import { useAuth, type User } from '../state/AuthStore';
@@ -18,7 +18,8 @@ export function StaffLogin() {
   const [error, setError] = useState('');
 
   const isStaff = auth.user?.roles.some((r) => r !== 'CUSTOMER');
-  if (auth.user && isStaff) return <Navigate to={next?.startsWith('/') ? next : home(auth.user)} replace />;
+  const staffSession = auth.user?.sessionMethod === 'password';
+  if (auth.user && isStaff && staffSession) return <Navigate to={next?.startsWith('/') ? next : home(auth.user)} replace />;
 
   const input =
   'mt-1.5 h-11 w-full rounded-lg border border-line bg-white px-3 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
@@ -48,20 +49,28 @@ export function StaffLogin() {
         </div>
         <h1 className="mt-5 text-xl font-semibold tracking-tight">Sign in</h1>
         <p className="mt-1 text-sm text-neutral-600">For Seller Centre and the admin portal. Customers sign in with their phone.</p>
-        {auth.user && !isStaff &&
+        {auth.user && !staffSession &&
         <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
-            You’re signed in as a customer. Signing in here switches to your staff account.
+            {isStaff ?
+          'You’re signed in with your phone. Seller Centre needs your email and password.' :
+          'You’re signed in as a customer. Signing in here switches to your staff account.'}
           </p>
         }
         <label className="mt-5 block text-sm font-medium" htmlFor="staff-email">Email</label>
         <input id="staff-email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} className={input} required />
-        <label className="mt-4 block text-sm font-medium" htmlFor="staff-password">Password</label>
+        <div className="mt-4 flex items-baseline justify-between">
+          <label className="block text-sm font-medium" htmlFor="staff-password">Password</label>
+          <Link to="/staff/reset" className="text-xs font-medium text-brand-dark hover:underline">Forgot password?</Link>
+        </div>
         <input id="staff-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={input} required />
         {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
         <button type="submit" disabled={busy} className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-brand-dark text-sm font-medium text-white hover:bg-brand disabled:opacity-60">
           <LockIcon className="h-4 w-4" aria-hidden="true" />
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
+        <p className="mt-5 border-t border-line pt-4 text-center text-sm text-neutral-600">
+          New to WakaTrade? <Link to="/sell" className="font-medium text-brand-dark hover:underline">Apply to sell</Link>
+        </p>
         {DEV_TOOLS &&
         <p className="mt-4 text-xs text-neutral-500">
             Development accounts (password <span className="font-mono">wakatrade-dev-2026</span>): tolu@wakatrade.example (admin), adaeze@gadgethub.example, musa@abujatech.example, basirat@iyabasira.example.

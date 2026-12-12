@@ -55,6 +55,11 @@ export type Env = {
   AGENT_MODEL: string;
   /** Claude effort for chat turns: low keeps replies quick and cheap. */
   AGENT_EFFORT: 'low' | 'medium' | 'high';
+  /** `simulated` stores emails instead of sending them; `resend` sends through Resend. */
+  EMAIL_MODE: 'simulated' | 'resend';
+  RESEND_API_KEY: string;
+  /** Sender, e.g. "WakaTrade <hello@yourdomain>". Resend's onboarding@resend.dev only delivers to your own Resend address. */
+  EMAIL_FROM: string;
 };
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -125,6 +130,15 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   if (!['low', 'medium', 'high'].includes(effort))
     problems.push('AGENT_EFFORT must be low, medium or high');
 
+  const emailMode = str('EMAIL_MODE', 'simulated');
+  if (!['simulated', 'resend'].includes(emailMode))
+    problems.push('EMAIL_MODE must be simulated or resend');
+  const resendKey = str('RESEND_API_KEY', '');
+  if (emailMode === 'resend' && !/^re_\w+$/.test(resendKey))
+    problems.push('EMAIL_MODE=resend needs RESEND_API_KEY (re_…)');
+  if (nodeEnv === 'production' && emailMode === 'simulated')
+    problems.push('EMAIL_MODE=simulated is not allowed in production');
+
   const env: Env = {
     NODE_ENV: nodeEnv as Env['NODE_ENV'],
     PORT: int('PORT', '4000', 1, 65535),
@@ -162,6 +176,9 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     ANTHROPIC_API_KEY: anthropicKey,
     AGENT_MODEL: str('AGENT_MODEL', 'claude-opus-5-5'),
     AGENT_EFFORT: effort as Env['AGENT_EFFORT'],
+    EMAIL_MODE: emailMode as Env['EMAIL_MODE'],
+    RESEND_API_KEY: resendKey,
+    EMAIL_FROM: str('EMAIL_FROM', 'WakaTrade <onboarding@resend.dev>'),
   };
 
   if (problems.length)

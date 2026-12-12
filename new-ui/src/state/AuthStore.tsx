@@ -3,14 +3,19 @@ import { api, ApiError } from '../lib/api';
 
 export type Role = 'CUSTOMER' | 'MERCHANT' | 'ADMIN' | 'SUPPORT';
 
+export type MerchantStatus = 'PENDING_VERIFICATION' | 'APPROVED' | 'SUSPENDED' | 'REJECTED';
+
 export type User = {
   id: string;
   name: string;
   phone: string | null;
   email: string | null;
   phoneVerified: boolean;
+  emailVerified: boolean;
   roles: Role[];
-  merchants: {id: string;slug: string;name: string;role: 'OWNER' | 'STAFF';}[];
+  merchants: {id: string;slug: string;name: string;role: 'OWNER' | 'STAFF';status: MerchantStatus;}[];
+  /** How this session started. Seller Centre and admin need `password` (staff sign-in). */
+  sessionMethod?: 'whatsapp_link' | 'sms_otp' | 'password';
 };
 
 type Auth = {

@@ -414,6 +414,31 @@ describe('WhatsApp assistant — Claude with shopping tools', () => {
     expect(JSON.stringify(res[2].content)).toContain('12 Dugbe Market Road');
   });
 
+  it('understands the usual names for Abuja', async () => {
+    const c = chat(app);
+    const seen: { content: unknown; is_error?: boolean }[] = [];
+    claude.steps = [
+      () => [
+        use('search_products', { query: f.tag, delivers_to_state: 'Abuja' }),
+        use('search_products', { query: f.tag, delivers_to_state: 'FCT' }),
+        use('search_products', {
+          query: f.tag,
+          delivers_to_state: 'Federal Capital Territory',
+        }),
+      ],
+      (p) => {
+        seen.push(...results(p));
+        return [say('None of these stores deliver to Abuja yet.')];
+      },
+    ];
+    await c.say(`earbuds ${f.tag} delivered to Abuja`);
+    expect(seen).toHaveLength(3);
+    for (const r of seen) {
+      expect(r.is_error).toBeFalsy();
+      expect(r.content).toMatchObject({ total: 0 }); // fixture stores don't deliver there
+    }
+  });
+
   it('hands over to a person and goes quiet', async () => {
     const c = chat(app, 'Aisha Bello');
     claude.steps = [

@@ -33,8 +33,14 @@ Everything deploys from GitHub: `netrasoft-solution-limited/wakatrade`.
 
 The website sends every `/api/...` request through Vercel to Render, so the browser sees one address and the sign-in cookies work.
 
+## Email (Resend)
+The test site starts with `EMAIL_MODE=simulated`: emails aren't sent, and the sign-up and reset screens show "Fill code (test site)". To send real emails:
+1. In Resend, create an API key, and verify a domain you own (**Domains → Add domain**, then add the DNS records it shows). Without a domain, Resend only delivers to your own Resend account email.
+2. In Render (**wakatrade-api → Environment**), set `EMAIL_MODE` = `resend`, `RESEND_API_KEY` = your key, `EMAIL_FROM` = e.g. `WakaTrade <hello@yourdomain>`.
+
 ## Trying it
 - **Customers:** "Continue with WhatsApp" shows a WhatsApp simulator. Or use the SMS code and tap "Fill code".
+- **Merchants:** apply at `/sell` (phone, then email code, then admin approval at `/admin/merchants`).
 - **Staff** at `/staff/login`, password `wakatrade-dev-2026`: tolu@wakatrade.example (admin), basirat@iyabasira.example or adaeze@gadgethub.example (merchants).
 - **Payments:** the sandbox page has "Approve payment" and "Decline" buttons.
 - **WhatsApp assistant:** `POST /api/v1/dev/whatsapp/inbound` (see `backend/README.md`).

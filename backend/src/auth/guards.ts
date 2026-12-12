@@ -51,6 +51,17 @@ export class AuthGuard implements CanActivate {
     if (required?.length && !required.some((r) => user.roles.includes(r))) {
       throw new ForbiddenException('You don’t have access to this');
     }
+    // Staff areas need a staff sign-in (email + password, short session), not a
+    // customer's long phone session, even when that customer is also a merchant.
+    if (
+      required?.length &&
+      !required.includes('CUSTOMER') &&
+      user.method !== 'password'
+    )
+      throw new UnauthorizedException({
+        code: 'STAFF_SIGN_IN_REQUIRED',
+        message: 'Sign in with your staff email and password to continue.',
+      });
     return true;
   }
 }

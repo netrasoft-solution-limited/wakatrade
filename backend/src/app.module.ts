@@ -9,6 +9,7 @@ import { PaymentsModule } from './payments/payments.controller';
 import { ProductsModule } from './products/products.controller';
 import { validateEnv } from './config/env';
 import { HealthController } from './health/health.controller';
+import { MerchantsModule } from './merchants/merchants.controller';
 import { MessagingModule } from './messaging/messaging.module';
 import { PrismaModule } from './prisma/prisma.service';
 import { RedisModule } from './redis/redis.service';
@@ -31,6 +32,7 @@ import { WhatsAppModule } from './whatsapp/whatsapp.controller';
     PaymentsModule,
     FulfilmentModule,
     ProductsModule,
+    MerchantsModule,
     WhatsAppModule,
   ],
   controllers: [HealthController],

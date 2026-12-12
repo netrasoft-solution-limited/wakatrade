@@ -91,15 +91,29 @@ function id(i: Input, key: string) {
   return v;
 }
 
+/** Names people use for the capital, all meaning the "FCT Abuja" state entry. */
+const FCT_ALIASES = [
+  'fct',
+  'abuja',
+  'fct abuja',
+  'abuja fct',
+  'federal capital territory',
+];
+
 function state(i: Input, key: string, optional = false) {
   const v = str(i, key, { max: 40, optional });
   if (v === undefined) return undefined;
-  const match = NIGERIAN_STATES.find(
-    (s) => s.toLowerCase() === v.toLowerCase().replace(/\s+state$/, ''),
-  );
+  const wanted = v
+    .toLowerCase()
+    .replace(/\s+state$/, '')
+    .replace(/[,.]/g, '')
+    .trim();
+  const match = FCT_ALIASES.includes(wanted)
+    ? 'FCT Abuja'
+    : NIGERIAN_STATES.find((s) => s.toLowerCase() === wanted);
   if (!match)
     throw new ToolError(
-      `${key} must be a Nigerian state, e.g. Lagos, Oyo, FCT (Abuja is "FCT")`,
+      `${key} must be a Nigerian state, e.g. Lagos, Oyo or FCT Abuja`,
     );
   return match;
 }
@@ -223,7 +237,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
       properties: {
         state: {
           type: 'string',
-          description: 'Nigerian state, e.g. "Lagos"; Abuja is "FCT".',
+          description: 'Nigerian state, e.g. "Lagos"; Abuja is "FCT Abuja".',
         },
         area: {
           type: 'string',

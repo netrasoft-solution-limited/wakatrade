@@ -27,6 +27,8 @@ model User {
   email           String?   @unique
   passwordHash    String?
   phoneVerifiedAt DateTime?
+  /// Set when the user proved they receive mail at `email` (a code we sent).
+  emailVerifiedAt DateTime?
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -74,6 +76,19 @@ model Merchant {
   verifiedAt    DateTime?
   /// Where customers collect orders; null if the merchant offers no pickup.
   pickupAddress String?
+  // Application (PRD §8.1), reviewed by an administrator.
+  /// What the business sells, in the applicant's words.
+  sells           String?
+  businessAddress String?
+  /// CAC registration number (RC… or BN…), if registered.
+  cacNumber       String?
+  contactEmail    String?
+  contactPhone    String?
+  submittedAt     DateTime?
+  reviewedAt      DateTime?
+  reviewedById    String?        @db.Uuid
+  /// Shown to the merchant: why the application was rejected, or a note on approval.
+  reviewNote      String?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 
@@ -656,6 +671,7 @@ model Session {
 enum MessageChannel {
   WHATSAPP
   SMS
+  EMAIL
 }
 
 enum MessageDirection {
@@ -670,8 +686,10 @@ model Message {
   direction         MessageDirection
   /// Provider message id (e.g. wamid…). Unique so webhook retries are handled once.
   providerMessageId String?          @unique
-  /// Customer's number in E.164.
-  phone             String
+  /// Number in E.164 (WhatsApp, SMS); null for email.
+  phone             String?
+  /// Recipient address for email.
+  email             String?
   /// text | interactive | button_reply | otp | …
   kind              String
   body              Json
@@ -683,6 +701,7 @@ model Message {
   seq               Int              @default(autoincrement())
 
   @@index([phone, createdAt])
+  @@index([email, createdAt])
 }
 
 // ─────────────────────────── Platform ───────────────────────────

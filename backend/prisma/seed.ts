@@ -416,6 +416,7 @@ export async function main() {
       email: 'tolu@wakatrade.example',
       phone: '+2348095550100',
       phoneVerifiedAt: new Date(),
+      emailVerifiedAt: new Date(),
       roles: { create: [{ role: Role.ADMIN }] },
     },
   });
@@ -426,6 +427,7 @@ export async function main() {
         ...m.owner,
         passwordHash,
         phoneVerifiedAt: new Date(),
+        emailVerifiedAt: new Date(),
         roles: { create: [{ role: Role.MERCHANT }] },
       },
     });
@@ -437,6 +439,8 @@ export async function main() {
         state: m.state,
         status: MerchantStatus.APPROVED,
         verifiedAt: new Date('2026-09-01T09:00:00Z'),
+        submittedAt: new Date('2026-08-28T09:00:00Z'),
+        reviewedAt: new Date('2026-09-01T09:00:00Z'),
         pickupAddress: m.pickup,
         members: { create: [{ userId: owner.id, role: MemberRole.OWNER }] },
         deliveryRates: {

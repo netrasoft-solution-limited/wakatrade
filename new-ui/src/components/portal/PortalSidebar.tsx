@@ -52,7 +52,7 @@ const merchantSecondary: NavItem[] = [
 
 const adminPrimary: NavItem[] = [
 { label: 'Moderation', icon: ShieldCheckIcon, to: '/admin/moderation' },
-{ label: 'Merchants', icon: StoreIcon },
+{ label: 'Merchants', icon: StoreIcon, to: '/admin/merchants' },
 { label: 'Orders', icon: ShoppingBagIcon },
 { label: 'Payments', icon: CreditCardIcon },
 { label: 'Disputes', icon: ScaleIcon }];
