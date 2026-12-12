@@ -1,0 +1,55 @@
+# Render Blueprint for the WakaTrade test site (free plan).
+# Render → New → Blueprint → pick this repository. Values marked `sync: false`
+# are asked for when the Blueprint is created; see DEPLOY.md.
+services:
+  - type: web
+    name: wakatrade-api
+    runtime: node
+    plan: free
+    region: frankfurt # closest Render region to Nigeria
+    rootDir: backend
+    buildCommand: npm ci && npx prisma generate && npm run build
+    # Applies migrations, seeds an empty database once, then starts the API.
+    startCommand: npm run start:hosted
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: staging
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "on"
+      # Neon connection string (Dashboard → Connect), with ?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      # Upstash Redis URL, the rediss://default:…@….upstash.io:6379 form
+      - key: REDIS_URL
+        sync: false
+      # Your Vercel site address, e.g. https://wakatrade-staging.vercel.app
+      - key: WEB_URL
+        sync: false
+      - key: PUBLIC_API_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      # Test mode: nothing is sent to Meta and no real money moves.
+      - key: WHATSAPP_MODE
+        value: simulated
+      - key: WHATSAPP_BUSINESS_NUMBER
+        value: "2348000000000"
+      - key: WHATSAPP_APP_SECRET
+        generateValue: true
+      - key: WHATSAPP_VERIFY_TOKEN
+        generateValue: true
+      - key: PAYMENT_PROVIDER
+        value: sandbox
+      - key: SANDBOX_PAYMENT_SECRET
+        generateValue: true
+      - key: BACKGROUND_JOBS
+        value: "on"
+      # Optional: an Anthropic key turns on the AI assistant; without it the menu bot answers.
+      - key: ANTHROPIC_API_KEY
+        sync: false

@@ -1,7 +1,15 @@
 /** Validated environment. The app refuses to start if anything required is missing. */
 export type Env = {
-  NODE_ENV: 'development' | 'test' | 'production';
+  /**
+   * `staging` is a hosted test site: production-grade cookies and secrets, but
+   * sandbox payments, simulated WhatsApp and the dev tools stay available.
+   */
+  NODE_ENV: 'development' | 'test' | 'staging' | 'production';
   PORT: number;
+  /** Interface to listen on: 127.0.0.1 locally, 0.0.0.0 on a host like Render. */
+  HOST: string;
+  /** Behind a proxy (Vercel → Render): read the client IP from X-Forwarded-For. */
+  TRUST_PROXY: boolean;
   DATABASE_URL: string;
   REDIS_URL: string;
   CORS_ORIGINS: string[];
@@ -66,8 +74,9 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   };
 
   const nodeEnv = str('NODE_ENV', 'development');
-  if (!['development', 'test', 'production'].includes(nodeEnv))
-    problems.push('NODE_ENV must be development, test or production');
+  if (!['development', 'test', 'staging', 'production'].includes(nodeEnv))
+    problems.push('NODE_ENV must be development, test, staging or production');
+  const hosted = nodeEnv === 'staging' || nodeEnv === 'production';
 
   const jobs = str('BACKGROUND_JOBS', nodeEnv === 'test' ? 'off' : 'on');
   if (!['on', 'off'].includes(jobs))
@@ -86,8 +95,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     );
 
   const secret = str('WHATSAPP_APP_SECRET');
-  if (nodeEnv === 'production' && secret.length < 32)
-    problems.push('WHATSAPP_APP_SECRET looks too short for production');
+  if (hosted && secret.length < 32)
+    problems.push('WHATSAPP_APP_SECRET looks too short for a hosted server');
 
   const provider = str('PAYMENT_PROVIDER', 'sandbox');
   if (!['sandbox', 'paystack'].includes(provider))
@@ -119,6 +128,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
   const env: Env = {
     NODE_ENV: nodeEnv as Env['NODE_ENV'],
     PORT: int('PORT', '4000', 1, 65535),
+    HOST: str('HOST', '127.0.0.1'),
+    TRUST_PROXY: str('TRUST_PROXY', 'off') === 'on',
     DATABASE_URL: str('DATABASE_URL'),
     REDIS_URL: str('REDIS_URL'),
     CORS_ORIGINS: str('CORS_ORIGINS', '')

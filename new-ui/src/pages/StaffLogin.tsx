@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DEV_TOOLS } from '../lib/devTools';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { LockIcon, ShoppingBasketIcon } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
@@ -61,7 +62,7 @@ export function StaffLogin() {
           <LockIcon className="h-4 w-4" aria-hidden="true" />
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
-        {import.meta.env.DEV &&
+        {DEV_TOOLS &&
         <p className="mt-4 text-xs text-neutral-500">
             Development accounts (password <span className="font-mono">wakatrade-dev-2026</span>): tolu@wakatrade.example (admin), adaeze@gadgethub.example, musa@abujatech.example, basirat@iyabasira.example.
           </p>

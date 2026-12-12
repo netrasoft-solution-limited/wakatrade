@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { DEV_TOOLS } from '../../lib/devTools';
 import { CheckCircle2Icon, FlaskConicalIcon, Loader2Icon, MessageCircleIcon } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import { useAuth, type User } from '../../state/AuthStore';
@@ -136,7 +137,7 @@ function WhatsAppSignIn() {
         <Loader2Icon className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
         Waiting for WhatsApp…
       </p>
-      {import.meta.env.DEV && <WhatsAppSimulator attempt={attempt} awaiting={status?.status === 'awaiting_confirmation'} />}
+      {DEV_TOOLS && <WhatsAppSimulator attempt={attempt} awaiting={status?.status === 'awaiting_confirmation'} />}
     </div>);
 
 }
@@ -244,7 +245,7 @@ function SmsSignIn() {
           <p className="mt-1 text-xs text-neutral-500">
             Sent to {phone}.{' '}
             <button type="button" className="underline" onClick={() => {setSent(false);setCode('');}}>Change number</button>
-            {import.meta.env.DEV &&
+            {DEV_TOOLS &&
           <>
                 {' · '}
                 <button type="button" className="underline" onClick={() => void devCode()}>Fill code (development)</button>

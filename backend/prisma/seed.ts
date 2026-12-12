@@ -374,7 +374,7 @@ const merchants: {
   },
 ];
 
-async function main() {
+export async function main() {
   if (process.env.NODE_ENV === 'production')
     throw new Error('Refusing to seed a production database.');
 
@@ -536,9 +536,11 @@ async function main() {
   );
 }
 
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(() => prisma.$disconnect());
+// Runs when called directly (npm run db:seed); seed-if-empty.ts imports it instead.
+if (require.main === module)
+  main()
+    .catch((e) => {
+      console.error(e);
+      process.exit(1);
+    })
+    .finally(() => prisma.$disconnect());

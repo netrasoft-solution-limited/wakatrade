@@ -61,7 +61,9 @@ export class CartController {
       res.cookie(CART_COOKIE, result.newGuestToken, {
         httpOnly: true,
         sameSite: 'lax',
-        secure: this.config.get('NODE_ENV', { infer: true }) === 'production',
+        secure: ['staging', 'production'].includes(
+          this.config.get('NODE_ENV', { infer: true }),
+        ),
         path: '/',
         maxAge: 30 * 86_400_000,
       });

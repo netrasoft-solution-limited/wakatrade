@@ -1,6 +1,7 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import type { Env } from './config/env';
 
@@ -24,12 +25,17 @@ export function configureApp(app: INestApplication) {
 
 async function bootstrap() {
   // rawBody: needed to verify WhatsApp webhook signatures.
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
+  });
   configureApp(app);
-  const port = app
-    .get<ConfigService<Env, true>>(ConfigService)
-    .get('PORT', { infer: true });
-  await app.listen(port, '127.0.0.1');
+  const config = app.get<ConfigService<Env, true>>(ConfigService);
+  // One proxy hop (Vercel's rewrite) in front of the API when hosted.
+  if (config.get('TRUST_PROXY', { infer: true })) app.set('trust proxy', 1);
+  await app.listen(
+    config.get('PORT', { infer: true }),
+    config.get('HOST', { infer: true }),
+  );
 }
 
 if (require.main === module) void bootstrap();

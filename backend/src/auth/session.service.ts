@@ -99,7 +99,9 @@ export class SessionService {
     res.cookie(SESSION_COOKIE, token, {
       httpOnly: true,
       sameSite: 'lax',
-      secure: this.config.get('NODE_ENV', { infer: true }) === 'production',
+      secure: ['staging', 'production'].includes(
+        this.config.get('NODE_ENV', { infer: true }),
+      ),
       path: '/',
       expires: expiresAt,
     });
