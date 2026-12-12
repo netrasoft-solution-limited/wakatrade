@@ -1,0 +1,249 @@
+import { useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { BadgeCheckIcon, CheckIcon, MinusIcon, PlusIcon, ShieldCheckIcon, StoreIcon, TruckIcon } from 'lucide-react';
+import { fromProduct, type ApiProduct, type CatalogueProduct, type Merchant } from '../data/catalogue';
+import { categoryPath } from '../components/storefront/StoreHeader';
+import { StoreLayout } from '../components/storefront/StoreLayout';
+import { formatNaira } from '../lib/format';
+import { useApi } from '../hooks/useApi';
+import { errorMessage } from '../lib/api';
+import { CART_MAX_QTY, useCart } from '../state/CartStore';
+
+export function ProductPage() {
+  const { id } = useParams();
+  const res = useApi<ApiProduct>(id ? `/products/${encodeURIComponent(id)}` : null);
+  const loaded = res.data ? fromProduct(res.data) : undefined;
+
+  return (
+    <StoreLayout>
+      <div className="mx-auto max-w-[1240px] px-5 py-8">
+        {loaded ?
+        <ProductDetail key={loaded.product.id} product={loaded.product} merchant={loaded.merchant} /> :
+        res.loading || (res.error && res.error.status !== 404) ?
+        <div className="rounded bg-market-paper px-6 py-16 text-center text-sm text-neutral-600" aria-busy={res.loading}>
+            {res.loading ? 'Loading product…' :
+          <>
+                {res.error?.message}{' '}
+                <button type="button" onClick={() => void res.reload()} className="font-medium underline">Try again</button>
+              </>
+          }
+          </div> :
+
+        <div className="rounded bg-market-paper px-6 py-16 text-center">
+            <h1 className="text-2xl font-medium">This product isn’t available</h1>
+            <p className="mt-2 text-sm text-neutral-600">It may have been removed by the seller or is no longer listed.</p>
+            <Link to="/search" className="mt-6 inline-flex h-10 items-center rounded-sm bg-market-amber px-5 text-sm font-medium hover:bg-market-amberDark">
+              Browse products
+            </Link>
+          </div>
+        }
+      </div>
+    </StoreLayout>);
+
+}
+
+function ProductDetail({ product: p, merchant }: {product: CatalogueProduct;merchant: Merchant;}) {
+  const cart = useCart();
+  const hasChoice = p.variants.length > 1;
+  // Pre-select the only variant; require a choice when there are several (PRD §6.4).
+  const [variantId, setVariantId] = useState<string | null>(hasChoice ? null : p.variants[0].id);
+  const [qty, setQty] = useState(1);
+  const [added, setAdded] = useState(false);
+  const [needChoice, setNeedChoice] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState('');
+
+  const variant = p.variants.find((v) => v.id === variantId);
+  const price = variant?.price ?? Math.min(...p.variants.map((v) => v.price));
+  const anyStock = p.variants.some((v) => v.stock > 0);
+  const inCart = variant ? cart.lines.find((l) => l.variantId === variant.id)?.qty ?? 0 : 0;
+  const maxQty = variant ? Math.max(0, Math.min(CART_MAX_QTY, variant.stock - inCart)) : CART_MAX_QTY;
+  const stockText = !variant ?
+  null :
+  variant.stock <= 0 ?
+  'Out of stock' :
+  variant.stock <= 5 ?
+  `Only ${variant.stock} left` :
+  'In stock';
+
+  const add = async () => {
+    if (!variant) {
+      setNeedChoice(true);
+      return;
+    }
+    setAdding(true);
+    setAdded(false);
+    setAddError('');
+    try {
+      // The server checks stock and remembers the price seen (PRD §6.4).
+      await cart.add(p.id, variant.id, Math.min(qty, maxQty));
+      setAdded(true);
+      setQty(1);
+    } catch (e) {
+      setAddError(errorMessage(e));
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  const deliveryStates = Object.keys(merchant?.deliveryRates ?? {});
+  const fees = Object.values(merchant?.deliveryRates ?? {}).map((r) => r.fee);
+
+  return (
+    <>
+      <nav aria-label="Breadcrumb" className="text-xs text-neutral-500">
+        <Link to="/" className="hover:text-market-ink">Home</Link>
+        <span aria-hidden="true"> / </span>
+        <Link to={categoryPath(p.category)} className="hover:text-market-ink">{p.category}</Link>
+        <span aria-hidden="true"> / </span>
+        <span aria-current="page">{p.name}</span>
+      </nav>
+
+      <div className="mt-5 grid gap-10 lg:grid-cols-2">
+        <div className="aspect-square overflow-hidden rounded bg-market-paper">
+          <img src={p.images[0]} alt={p.name} className="h-full w-full object-contain mix-blend-multiply" />
+        </div>
+
+        <div>
+          <h1 className="text-3xl font-medium leading-tight">{p.name}</h1>
+          {merchant &&
+          <p className="mt-2 flex items-center gap-1.5 text-sm text-neutral-600">
+              {merchant.verified && <BadgeCheckIcon className="h-4 w-4 text-market-amberDark" aria-hidden="true" />}
+              Sold by <span className="font-medium text-market-ink">{merchant.name}</span>
+              {merchant.verified && <span className="text-neutral-500">· Verified seller</span>}
+            </p>
+          }
+
+          <p className="mt-5 text-3xl font-semibold">
+            {!variant && hasChoice && <span className="mr-1.5 text-base font-normal text-neutral-500">From</span>}
+            {formatNaira(price)}
+          </p>
+
+          {hasChoice &&
+          <fieldset className="mt-6" aria-describedby={needChoice ? 'variant-error' : undefined}>
+              <legend className="text-sm font-medium">Choose an option</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {p.variants.map((v) => {
+                const selected = v.id === variantId;
+                const out = v.stock <= 0;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    aria-pressed={selected}
+                    disabled={out}
+                    onClick={() => {
+                      setVariantId(v.id);
+                      setNeedChoice(false);
+                      setAdded(false);
+                      setQty(1);
+                    }}
+                    className={`min-h-10 rounded-sm border px-4 py-2 text-sm transition-colors ${
+                    selected ?
+                    'border-market-ink bg-market-ink text-white' :
+                    out ?
+                    'cursor-not-allowed border-neutral-200 text-neutral-400 line-through' :
+                    'border-neutral-300 hover:border-market-ink'}`
+                    }>
+
+                      {v.name}
+                      {new Set(p.variants.map((x) => x.price)).size > 1 && <span className="ml-1.5 opacity-80">{formatNaira(v.price)}</span>}
+                      {out && <span className="sr-only"> (out of stock)</span>}
+                    </button>);
+
+              })}
+              </div>
+              {needChoice &&
+            <p id="variant-error" className="mt-2 text-sm text-red-700">
+                  Choose an option before adding to cart.
+                </p>
+            }
+            </fieldset>
+          }
+
+          {stockText &&
+          <p className={`mt-4 text-sm font-medium ${variant!.stock <= 0 ? 'text-red-700' : variant!.stock <= 5 ? 'text-amber-800' : 'text-green-800'}`}>
+              {stockText}
+            </p>
+          }
+
+          {anyStock ?
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+              <div className="flex h-12 items-center rounded-sm border border-neutral-300" role="group" aria-label="Quantity">
+                <button
+                type="button"
+                aria-label="Decrease quantity"
+                disabled={qty <= 1}
+                onClick={() => setQty((n) => Math.max(1, n - 1))}
+                className="flex h-full w-11 items-center justify-center disabled:opacity-40">
+
+                  <MinusIcon className="h-4 w-4" aria-hidden="true" />
+                </button>
+                <span className="w-8 text-center tabular-nums" aria-live="polite">{qty}</span>
+                <button
+                type="button"
+                aria-label="Increase quantity"
+                disabled={!!variant && qty >= maxQty}
+                onClick={() => setQty((n) => Math.min(maxQty || CART_MAX_QTY, n + 1))}
+                className="flex h-full w-11 items-center justify-center disabled:opacity-40">
+
+                  <PlusIcon className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+              <button
+              type="button"
+              onClick={() => void add()}
+              disabled={adding || !!variant && maxQty <= 0}
+              aria-busy={adding}
+              className="h-12 flex-1 rounded-sm bg-market-amber px-6 text-sm font-semibold text-market-ink transition-colors hover:bg-market-amberDark disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none">
+
+                {variant && variant.stock > 0 && maxQty <= 0 ? 'All available stock is in your cart' : 'Add to cart'}
+              </button>
+            </div> :
+
+          <p className="mt-6 rounded-sm bg-market-paper px-4 py-3 text-sm">This product is out of stock right now.</p>
+          }
+
+          <div aria-live="polite">
+            {addError &&
+            <p className="mt-4 rounded-sm bg-red-50 px-4 py-3 text-sm text-red-800">{addError}</p>
+            }
+            {added &&
+            <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm bg-green-50 px-4 py-3 text-sm text-green-900">
+                <CheckIcon className="h-4 w-4" aria-hidden="true" />
+                Added to your cart.
+                <Link to="/cart" className="font-semibold underline underline-offset-2">View cart</Link>
+              </p>
+            }
+          </div>
+
+          <ul className="mt-8 space-y-3 border-t border-neutral-100 pt-6 text-sm text-neutral-700">
+            {deliveryStates.length > 0 &&
+            <li className="flex gap-3">
+                <TruckIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  Delivered by the seller to {deliveryStates.length} {deliveryStates.length === 1 ? 'state' : 'states'}, from {formatNaira(Math.min(...fees))}. Your exact fee is shown at checkout.
+                </span>
+              </li>
+            }
+            {merchant?.pickup &&
+            <li className="flex gap-3">
+                <StoreIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Free pickup from {merchant.pickup}.</span>
+              </li>
+            }
+            <li className="flex gap-3">
+              <ShieldCheckIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>Pay securely. Sellers only start on your order after our payment partner confirms your payment.</span>
+            </li>
+          </ul>
+
+          <section className="mt-8" aria-labelledby="about-heading">
+            <h2 id="about-heading" className="text-lg font-medium">About this product</h2>
+            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-neutral-700">{p.description}</p>
+          </section>
+        </div>
+      </div>
+    </>);
+
+}

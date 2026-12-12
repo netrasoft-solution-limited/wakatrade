@@ -1,0 +1,80 @@
+import { ServiceUnavailableException } from '@nestjs/common';
+import type { PaymentMethod } from '@prisma/client';
+
+export type InitializeInput = {
+  reference: string;
+  amountKobo: bigint;
+  email: string;
+  method: PaymentMethod;
+  callbackUrl: string;
+  metadata: Record<string, string>;
+};
+
+export type VerifyResult = {
+  status: 'success' | 'failed' | 'pending';
+  amountKobo: bigint;
+  currency: string;
+  paidAt?: Date;
+};
+
+export type RefundInput = {
+  /** The original payment's transaction reference. */
+  reference: string;
+  amountKobo: bigint;
+  customerNote: string;
+  merchantNote: string;
+};
+
+export type RefundResult = {
+  providerRef: string;
+  status: 'pending' | 'succeeded' | 'failed';
+  amountKobo: bigint;
+};
+
+export type WebhookEvent = {
+  /** Unique per event, used to process each webhook once. */
+  eventId: string;
+  type: 'charge.success' | 'charge.failed' | 'refund.update' | 'other';
+  /** Transaction reference (for refund events, the refunded payment's). */
+  reference: string | null;
+};
+
+/**
+ * A provider call failed. `rejected` means the provider answered and refused,
+ * so nothing was created and retrying is safe. Otherwise (timeout, network,
+ * 5xx) the outcome is unknown: the request may have taken effect.
+ */
+export class ProviderError extends ServiceUnavailableException {
+  constructor(
+    message: string,
+    readonly rejected: boolean,
+  ) {
+    super(message);
+  }
+}
+
+/** A payment provider (PRD §11.2). Paystack in production; a sandbox locally. */
+export interface PaymentProvider {
+  readonly name: string;
+  initialize(input: InitializeInput): Promise<{ authorizationUrl: string }>;
+  /** Server-to-server check; the only thing trusted to mark an order paid. */
+  verify(reference: string): Promise<VerifyResult>;
+  verifySignature(
+    rawBody: Buffer,
+    headers: Record<string, string | string[] | undefined>,
+  ): boolean;
+  parseWebhook(body: unknown): WebhookEvent;
+  /** Refunds part or all of a successful payment. */
+  refund(input: RefundInput): Promise<RefundResult>;
+  /** Server-to-server status check; the only thing trusted to mark a refund done. */
+  fetchRefund(providerRef: string): Promise<RefundResult>;
+}
+
+export const PAYMENT_PROVIDER = Symbol('PAYMENT_PROVIDER');
+
+/** Paystack `channels` for each checkout payment method. */
+export const CHANNELS: Record<PaymentMethod, string[]> = {
+  CARD: ['card'],
+  TRANSFER: ['bank_transfer'],
+  USSD: ['ussd'],
+};

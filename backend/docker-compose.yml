@@ -1,0 +1,36 @@
+# Local infrastructure for WakaTrade. Non-default host ports avoid clashing with
+# other projects on this machine (5432–5434 and 6379–6380 are already in use).
+name: wakatrade
+
+services:
+  postgres:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_USER: wakatrade
+      POSTGRES_PASSWORD: wakatrade_dev
+      POSTGRES_DB: wakatrade
+    ports:
+      - "127.0.0.1:5440:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wakatrade -d wakatrade"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "127.0.0.1:6390:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
+  redisdata:

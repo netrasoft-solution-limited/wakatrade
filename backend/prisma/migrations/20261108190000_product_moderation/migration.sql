@@ -1,0 +1,8 @@
+-- AlterTable
+ALTER TABLE "Product" ADD COLUMN     "contentVersion" INTEGER NOT NULL DEFAULT 1,
+ADD COLUMN     "submittedAt" TIMESTAMP(3);
+
+-- AlterTable
+ALTER TABLE "ProductRevision" ADD COLUMN     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ADD COLUMN     "version" INTEGER NOT NULL DEFAULT 1;
+

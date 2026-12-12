@@ -1,0 +1,755 @@
+// WakaTrade core schema (PRD §18). Money is integer kobo (BigInt).
+// Status fields for payment, fulfilment and delivery are deliberately separate (PRD §10.2).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Identity ───────────────────────────
+
+enum Role {
+  CUSTOMER
+  MERCHANT
+  ADMIN
+  SUPPORT
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  name            String
+  /// E.164, e.g. +2348035550142
+  phone           String?   @unique
+  email           String?   @unique
+  passwordHash    String?
+  phoneVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  roles          UserRole[]
+  memberships    MerchantMember[]
+  carts          Cart[]
+  orders         Order[]
+  auditEntries   AuditLog[]
+  decidedReviews ProductRevision[] @relation("RevisionDecider")
+  sessions       Session[]
+  conversations  AgentConversation[]
+  handovers      SupportHandover[]   @relation("HandoverCustomer")
+  handled        SupportHandover[]   @relation("HandoverResolver")
+}
+
+model UserRole {
+  userId String @db.Uuid
+  role   Role
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, role])
+}
+
+// ─────────────────────────── Merchants ───────────────────────────
+
+enum MerchantStatus {
+  PENDING_VERIFICATION
+  APPROVED
+  SUSPENDED
+  REJECTED
+}
+
+enum MemberRole {
+  OWNER
+  STAFF
+}
+
+model Merchant {
+  id            String         @id @default(uuid()) @db.Uuid
+  slug          String         @unique
+  name          String
+  city          String
+  state         String
+  status        MerchantStatus @default(PENDING_VERIFICATION)
+  verifiedAt    DateTime?
+  /// Where customers collect orders; null if the merchant offers no pickup.
+  pickupAddress String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  members         MerchantMember[]
+  deliveryRates   DeliveryRate[]
+  products        Product[]
+  variants        Variant[]
+  merchantOrders  MerchantOrder[]
+  ledgerEntries   LedgerEntry[]
+  payouts         Payout[]
+  commissionRules CommissionRule[]
+}
+
+model MerchantMember {
+  merchantId String     @db.Uuid
+  userId     String     @db.Uuid
+  role       MemberRole
+  merchant   Merchant   @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([merchantId, userId])
+}
+
+/// Merchant-managed delivery fee by Nigerian state (PRD §12). Unlisted states aren't served.
+model DeliveryRate {
+  id         String   @id @default(uuid()) @db.Uuid
+  merchantId String   @db.Uuid
+  state      String
+  feeKobo    BigInt
+  etaText    String
+  merchant   Merchant @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@unique([merchantId, state])
+}
+
+// ─────────────────────────── Catalogue ───────────────────────────
+
+model Category {
+  id              String           @id @default(uuid()) @db.Uuid
+  slug            String           @unique
+  name            String           @unique
+  position        Int              @default(0)
+  products        Product[]
+  commissionRules CommissionRule[]
+}
+
+enum ProductStatus {
+  DRAFT
+  PENDING_REVIEW
+  PUBLISHED
+  REJECTED
+  ARCHIVED
+}
+
+model Product {
+  id             String        @id @default(uuid()) @db.Uuid
+  merchantId     String        @db.Uuid
+  categoryId     String?       @db.Uuid
+  name           String
+  description    String        @default("")
+  status         ProductStatus @default(DRAFT)
+  /// Total stock at or below this is "low".
+  lowStockAt     Int           @default(5)
+  moderationNote String?
+  /// When the listing was last submitted for review (moderation queue order).
+  submittedAt    DateTime?
+  /// Bumped on every content change, so a moderator approves exactly what they reviewed.
+  contentVersion Int           @default(1)
+  soldCount      Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  merchant  Merchant          @relation(fields: [merchantId], references: [id])
+  category  Category?         @relation(fields: [categoryId], references: [id])
+  images    ProductImage[]
+  variants  Variant[]
+  revisions ProductRevision[]
+
+  @@index([status, categoryId])
+  @@index([merchantId, status])
+}
+
+model ProductImage {
+  id        String  @id @default(uuid()) @db.Uuid
+  productId String  @db.Uuid
+  url       String
+  position  Int     @default(0)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, position])
+}
+
+model Variant {
+  id         String    @id @default(uuid()) @db.Uuid
+  productId  String    @db.Uuid
+  /// Denormalised so SKUs can be unique per merchant.
+  merchantId String    @db.Uuid
+  name       String    @default("")
+  sku        String
+  priceKobo  BigInt
+  /// Units available to sell (reservations already subtracted).
+  stock      Int       @default(0)
+  position   Int       @default(0)
+  /// Set when a variant is removed from a listing; kept for order history.
+  archivedAt DateTime?
+  product    Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  merchant   Merchant  @relation(fields: [merchantId], references: [id])
+
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+  movements    InventoryMovement[]
+  reservations StockReservation[]
+
+  @@unique([merchantId, sku])
+  @@index([productId])
+}
+
+enum RevisionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+/// Proposed content change to a published listing; the live listing stays visible until approved (PRD §8.3).
+model ProductRevision {
+  id          String         @id @default(uuid()) @db.Uuid
+  productId   String         @db.Uuid
+  status      RevisionStatus @default(PENDING)
+  /// { name, description, categoryId, images[], variants[{ id?, name, sku, priceKobo, stock? }] }
+  /// Variants without an id are new; their stock is applied on approval.
+  content     Json
+  /// Bumped each time the merchant edits the pending revision.
+  version     Int            @default(1)
+  submittedAt DateTime       @default(now())
+  updatedAt   DateTime       @default(now()) @updatedAt
+  decidedAt   DateTime?
+  decidedById String?        @db.Uuid
+  note        String?
+  product     Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  decidedBy   User?          @relation("RevisionDecider", fields: [decidedById], references: [id])
+
+  @@index([productId, status])
+  @@index([status, submittedAt])
+}
+
+// ─────────────────────────── Inventory ───────────────────────────
+
+enum MovementReason {
+  MERCHANT_ADJUSTMENT
+  RESERVATION
+  RESERVATION_RELEASE
+  RETURN_RESTOCK
+  SEED
+}
+
+/// Every stock change, traceable to a user or system event (PRD §10.3).
+model InventoryMovement {
+  id          String         @id @default(uuid()) @db.Uuid
+  variantId   String         @db.Uuid
+  delta       Int
+  reason      MovementReason
+  refType     String?
+  refId       String?
+  actorUserId String?        @db.Uuid
+  createdAt   DateTime       @default(now())
+  variant     Variant        @relation(fields: [variantId], references: [id])
+
+  @@index([variantId, createdAt])
+}
+
+enum ReservationStatus {
+  HELD
+  COMMITTED
+  RELEASED
+}
+
+model StockReservation {
+  id        String            @id @default(uuid()) @db.Uuid
+  variantId String            @db.Uuid
+  orderId   String            @db.Uuid
+  qty       Int
+  status    ReservationStatus @default(HELD)
+  expiresAt DateTime
+  createdAt DateTime          @default(now())
+  variant   Variant           @relation(fields: [variantId], references: [id])
+  order     Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([status, expiresAt])
+  @@index([orderId])
+}
+
+// ─────────────────────────── Cart ───────────────────────────
+
+model Cart {
+  id         String     @id @default(uuid()) @db.Uuid
+  userId     String?    @db.Uuid
+  /// Opaque token for guests (web cookie or WhatsApp session).
+  guestToken String?    @unique
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  user       User?      @relation(fields: [userId], references: [id])
+  items      CartItem[]
+
+  @@index([userId])
+}
+
+model CartItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  cartId        String   @db.Uuid
+  variantId     String   @db.Uuid
+  qty           Int
+  /// Price the customer saw when adding; compared before checkout (PRD §6.4).
+  seenPriceKobo BigInt
+  createdAt     DateTime @default(now())
+  cart          Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  variant       Variant  @relation(fields: [variantId], references: [id])
+
+  @@unique([cartId, variantId])
+}
+
+// ─────────────────────────── Orders ───────────────────────────
+
+enum Channel {
+  WEB
+  WHATSAPP
+}
+
+enum PaymentMethod {
+  CARD
+  TRANSFER
+  USSD
+}
+
+enum PaymentStatus {
+  AWAITING_PAYMENT
+  PAID
+  PAYMENT_FAILED
+  PARTIALLY_REFUNDED
+  REFUNDED
+  LATE_PAYMENT_REVIEW
+}
+
+enum FulfilmentStatus {
+  PENDING_ACCEPTANCE
+  ACCEPTED
+  PREPARING
+  READY_FOR_PICKUP
+  DISPATCHED
+  DELIVERED
+  COMPLETED
+  REJECTED
+  CANCELLED
+  RETURN_REQUESTED
+  RETURNED
+  DISPUTED
+}
+
+enum DeliveryStatus {
+  NOT_STARTED
+  ASSIGNED
+  PICKED_UP
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED_ATTEMPT
+  RETURNED_TO_SENDER
+  LOST
+}
+
+enum FulfilmentMethod {
+  DELIVERY
+  PICKUP
+}
+
+/// The customer's overall purchase (parent order).
+model Order {
+  id                String        @id @default(uuid()) @db.Uuid
+  ref               String        @unique
+  channel           Channel       @default(WEB)
+  customerId        String?       @db.Uuid
+  contactName       String
+  contactPhone      String
+  whatsappUpdates   Boolean       @default(false)
+  addressState      String
+  addressArea       String
+  addressLine       String        @default("")
+  instructions      String        @default("")
+  paymentMethod     PaymentMethod
+  paymentStatus     PaymentStatus @default(AWAITING_PAYMENT)
+  /// Stock is held until this time; the payment link expires with it.
+  holdUntil         DateTime
+  paidAt            DateTime?
+  itemsTotalKobo    BigInt
+  deliveryTotalKobo BigInt
+  discountTotalKobo BigInt        @default(0)
+  grandTotalKobo    BigInt
+  /// Client-supplied key so retried checkout requests create one order.
+  idempotencyKey    String?       @unique
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  customer       User?              @relation(fields: [customerId], references: [id])
+  merchantOrders MerchantOrder[]
+  payments       Payment[]
+  reservations   StockReservation[]
+  events         OrderEvent[]
+  refunds        Refund[]
+
+  @@index([paymentStatus, holdUntil])
+}
+
+/// One merchant's part of an order, fulfilled independently (PRD §10.1).
+model MerchantOrder {
+  id               String           @id @default(uuid()) @db.Uuid
+  ref              String           @unique
+  orderId          String           @db.Uuid
+  merchantId       String           @db.Uuid
+  method           FulfilmentMethod
+  deliveryFeeKobo  BigInt           @default(0)
+  discountKobo     BigInt           @default(0)
+  etaText          String?
+  fulfilmentStatus FulfilmentStatus @default(PENDING_ACCEPTANCE)
+  deliveryStatus   DeliveryStatus   @default(NOT_STARTED)
+  /// Set when payment is confirmed; the sub-order auto-cancels if not accepted by then.
+  acceptBy         DateTime?
+  acceptedAt       DateTime?
+  /// When the "deadline approaching" reminder went to the merchant.
+  reminderSentAt   DateTime?
+  /// out_of_stock | cannot_deliver | pricing_error | other
+  rejectReason     String?
+  rejectNote       String?
+  /// merchant_timeout | payment_not_received | customer_request | admin
+  cancelReason     String?
+  closedAt         DateTime?
+  deliveredAt      DateTime?
+  dispatchCourier  String?
+  dispatchContact  String?
+  trackingRef      String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  merchant      Merchant      @relation(fields: [merchantId], references: [id])
+  items         OrderItem[]
+  events        OrderEvent[]
+  ledgerEntries LedgerEntry[]
+  refunds       Refund[]
+
+  @@index([merchantId, fulfilmentStatus])
+  @@index([fulfilmentStatus, acceptBy])
+}
+
+model OrderItem {
+  id                String        @id @default(uuid()) @db.Uuid
+  merchantOrderId   String        @db.Uuid
+  variantId         String        @db.Uuid
+  // Snapshots at order time (PRD §10.4) — later catalogue edits don't rewrite history.
+  productName       String
+  variantName       String
+  sku               String
+  imageUrl          String?
+  qty               Int
+  unitPriceKobo     BigInt
+  commissionRateBps Int
+  commissionKobo    BigInt
+  merchantOrder     MerchantOrder @relation(fields: [merchantOrderId], references: [id], onDelete: Cascade)
+  variant           Variant       @relation(fields: [variantId], references: [id])
+}
+
+enum StatusField {
+  PAYMENT
+  FULFILMENT
+  DELIVERY
+}
+
+enum ActorType {
+  CUSTOMER
+  MERCHANT
+  ADMIN
+  SYSTEM
+  PROVIDER
+}
+
+/// Every status transition with actor and reason (PRD §10.2).
+model OrderEvent {
+  id              String         @id @default(uuid()) @db.Uuid
+  /// Insertion order; events written in one transaction share a timestamp.
+  seq             Int            @unique @default(autoincrement())
+  orderId         String         @db.Uuid
+  merchantOrderId String?        @db.Uuid
+  field           StatusField
+  fromStatus      String?
+  toStatus        String
+  actorType       ActorType
+  actorId         String?        @db.Uuid
+  note            String?
+  createdAt       DateTime       @default(now())
+  order           Order          @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  merchantOrder   MerchantOrder? @relation(fields: [merchantOrderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@index([merchantOrderId, createdAt])
+}
+
+// ─────────────────────────── Payments ───────────────────────────
+
+enum PaymentAttemptStatus {
+  INITIATED
+  SUCCEEDED
+  FAILED
+  REVERSED
+}
+
+model Payment {
+  id          String               @id @default(uuid()) @db.Uuid
+  orderId     String               @db.Uuid
+  provider    String
+  /// Provider's transaction reference.
+  reference   String               @unique
+  amountKobo  BigInt
+  status      PaymentAttemptStatus @default(INITIATED)
+  createdAt   DateTime             @default(now())
+  confirmedAt DateTime?
+  order       Order                @relation(fields: [orderId], references: [id])
+  refunds     Refund[]
+
+  @@index([orderId])
+}
+
+enum RefundStatus {
+  /// Recorded; not yet sent to the provider.
+  PENDING
+  /// Sent to the provider; waiting for it to confirm.
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  /// Unclear whether the provider created it (no answer); a person must check before any retry.
+  NEEDS_REVIEW
+}
+
+/// Money going back to a customer (PRD §10.5). In-progress refunds live here,
+/// not in the order's payment status, so a paid order can carry a pending refund.
+model Refund {
+  id              String         @id @default(uuid()) @db.Uuid
+  orderId         String         @db.Uuid
+  /// Null when the whole payment goes back (late payment, duplicate payment).
+  merchantOrderId String?        @db.Uuid
+  /// The payment the money is returned against.
+  paymentId       String         @db.Uuid
+  amountKobo      BigInt
+  /// merchant_rejected | merchant_timeout | late_payment_no_stock | duplicate_payment | …
+  reason          String
+  status          RefundStatus   @default(PENDING)
+  providerRef     String?
+  /// Not sent before this time (backoff, or the grace period for late payments).
+  notBefore       DateTime       @default(now())
+  attempts        Int            @default(0)
+  lastError       String?
+  /// Last time the provider was asked about a refund still processing.
+  checkedAt       DateTime?
+  /// Who absorbs provider fees on this refund (PRD §10.5; commercial policy §25).
+  feeBearer       String         @default("platform")
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  completedAt     DateTime?
+  order           Order          @relation(fields: [orderId], references: [id])
+  merchantOrder   MerchantOrder? @relation(fields: [merchantOrderId], references: [id])
+  payment         Payment        @relation(fields: [paymentId], references: [id])
+
+  @@index([status, notBefore])
+  @@index([orderId])
+  @@index([paymentId])
+}
+
+/// Raw provider webhooks; the unique event id makes processing idempotent (PRD §11.2).
+model PaymentWebhookEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  provider    String
+  eventId     String
+  payload     Json
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+  error       String?
+
+  @@unique([provider, eventId])
+}
+
+// ─────────────────────────── Finance ───────────────────────────
+
+enum LedgerType {
+  SALE
+  COMMISSION
+  REFUND
+  COMMISSION_REVERSAL
+  ADJUSTMENT
+  PAYOUT
+}
+
+enum LedgerStatus {
+  PENDING
+  READY
+  PAID_OUT
+  REVERSED
+}
+
+/// Append-only. Corrections are new reversing entries, never edits (PRD §11.3).
+model LedgerEntry {
+  id              String         @id @default(uuid()) @db.Uuid
+  merchantId      String         @db.Uuid
+  merchantOrderId String?        @db.Uuid
+  payoutId        String?        @db.Uuid
+  type            LedgerType
+  /// Signed: positive adds to the merchant's earnings.
+  amountKobo      BigInt
+  status          LedgerStatus   @default(PENDING)
+  description     String
+  createdAt       DateTime       @default(now())
+  merchant        Merchant       @relation(fields: [merchantId], references: [id])
+  merchantOrder   MerchantOrder? @relation(fields: [merchantOrderId], references: [id])
+  payout          Payout?        @relation(fields: [payoutId], references: [id])
+
+  @@index([merchantId, createdAt])
+  @@index([merchantId, status])
+}
+
+enum PayoutStatus {
+  SCHEDULED
+  PROCESSING
+  PAID
+  FAILED
+}
+
+model Payout {
+  id           String        @id @default(uuid()) @db.Uuid
+  ref          String        @unique
+  merchantId   String        @db.Uuid
+  amountKobo   BigInt
+  status       PayoutStatus  @default(SCHEDULED)
+  scheduledFor DateTime
+  paidAt       DateTime?
+  merchant     Merchant      @relation(fields: [merchantId], references: [id])
+  entries      LedgerEntry[]
+}
+
+/// Commission rate with effective dates; snapshotted onto each order item (PRD §11.4).
+model CommissionRule {
+  id            String    @id @default(uuid()) @db.Uuid
+  categoryId    String?   @db.Uuid
+  merchantId    String?   @db.Uuid
+  /// Basis points: 800 = 8%.
+  rateBps       Int
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  category      Category? @relation(fields: [categoryId], references: [id])
+  merchant      Merchant? @relation(fields: [merchantId], references: [id])
+
+  @@index([categoryId, effectiveFrom])
+}
+
+// ─────────────────────────── Auth & messaging ───────────────────────────
+
+/// Server-side login session. Only a hash of the cookie token is stored.
+model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  /// whatsapp_link | sms_otp | password
+  method    String
+  userAgent String?
+  ip        String?
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum MessageChannel {
+  WHATSAPP
+  SMS
+}
+
+enum MessageDirection {
+  INBOUND
+  OUTBOUND
+}
+
+/// Every WhatsApp/SMS message in or out, for traceability (PRD §7.1).
+model Message {
+  id                String           @id @default(uuid()) @db.Uuid
+  channel           MessageChannel
+  direction         MessageDirection
+  /// Provider message id (e.g. wamid…). Unique so webhook retries are handled once.
+  providerMessageId String?          @unique
+  /// Customer's number in E.164.
+  phone             String
+  /// text | interactive | button_reply | otp | …
+  kind              String
+  body              Json
+  /// received | processed | ignored | sent | simulated | failed | delivered | read
+  status            String
+  error             String?
+  createdAt         DateTime         @default(now())
+  /// Insertion order: messages written in the same millisecond still sort correctly.
+  seq               Int              @default(autoincrement())
+
+  @@index([phone, createdAt])
+}
+
+// ─────────────────────────── Platform ───────────────────────────
+
+/// Privileged actions (PRD §9, §16.5). Written in the same transaction as the change.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  actorRole  String
+  action     String
+  targetType String
+  targetId   String
+  data       Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id])
+
+  @@index([targetType, targetId])
+  @@index([createdAt])
+}
+
+// ─────────────────────────── WhatsApp assistant ───────────────────────────
+
+/// One shopping conversation with the WhatsApp assistant (PRD §7.4). `messages` is
+/// the exact history sent to the model, append-only; after a long quiet gap a new
+/// conversation starts instead of trimming the old one.
+model AgentConversation {
+  id            String    @id @default(uuid()) @db.Uuid
+  phone         String
+  userId        String    @db.Uuid
+  messages      Json      @default("[]")
+  turns         Int       @default(0)
+  /// Model usage, for messaging cost per order (PRD §3.2, §7.1).
+  inputTokens   Int       @default(0)
+  outputTokens  Int       @default(0)
+  createdAt     DateTime  @default(now())
+  lastMessageAt DateTime  @default(now())
+  closedAt      DateTime?
+  user          User      @relation(fields: [userId], references: [id])
+  handovers     SupportHandover[]
+
+  @@index([phone, lastMessageAt])
+}
+
+enum HandoverStatus {
+  OPEN
+  RESOLVED
+}
+
+/// A customer passed to a person (PRD §7.5). While one is open for a number, the
+/// assistant stays silent in that chat; at most one is open per number.
+model SupportHandover {
+  id             String             @id @default(uuid()) @db.Uuid
+  phone          String
+  userId         String?            @db.Uuid
+  conversationId String?            @db.Uuid
+  reason         String
+  /// Short context for the support agent, written by the assistant or the system.
+  summary        String?
+  status         HandoverStatus     @default(OPEN)
+  createdAt      DateTime           @default(now())
+  resolvedAt     DateTime?
+  resolvedById   String?            @db.Uuid
+  resolutionNote String?
+  user           User?              @relation("HandoverCustomer", fields: [userId], references: [id])
+  resolvedBy     User?              @relation("HandoverResolver", fields: [resolvedById], references: [id])
+  conversation   AgentConversation? @relation(fields: [conversationId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([phone])
+}

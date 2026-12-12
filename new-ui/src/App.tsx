@@ -1,0 +1,84 @@
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import { StaffGate } from './components/portal/StaffGate';
+import { AccountPage } from './pages/AccountPage';
+import { CartPage } from './pages/CartPage';
+import { CheckoutPage } from './pages/CheckoutPage';
+import { CustomerOrderPage } from './pages/CustomerOrderPage';
+import { MerchantFinance } from './pages/MerchantFinance';
+import { MerchantOrderDetail } from './pages/MerchantOrderDetail';
+import { MerchantOrders } from './pages/MerchantOrders';
+import { MerchantProductEditor } from './pages/MerchantProductEditor';
+import { MerchantProducts } from './pages/MerchantProducts';
+import { ProductPage } from './pages/ProductPage';
+import { SearchPage } from './pages/SearchPage';
+import { StaffLogin } from './pages/StaffLogin';
+import { Storefront } from './pages/Storefront';
+import { AdminAudit } from './pages/admin/AdminAudit';
+import { AdminModeration } from './pages/admin/AdminModeration';
+import { AdminReview } from './pages/admin/AdminReview';
+import { AuthProvider } from './state/AuthStore';
+import { CartProvider } from './state/CartStore';
+import { MerchantProductsProvider } from './state/MerchantProductsStore';
+
+/** Seller Centre: merchants only; listings are loaded once for the products screens. */
+function MerchantArea() {
+  return (
+    <StaffGate role="MERCHANT">
+      <MerchantProductsProvider>
+        <Outlet />
+      </MerchantProductsProvider>
+    </StaffGate>);
+
+}
+
+function AdminArea() {
+  return (
+    <StaffGate role="ADMIN">
+      <Outlet />
+    </StaffGate>);
+
+}
+
+// Route map — three surfaces from PRD §17.2, all on the one API (backend/):
+//   /            customer storefront
+//   /merchant/*  merchant portal (Seller Centre)
+//   /admin/*     administrator portal
+export function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <CartProvider>
+          <Routes>
+            <Route path="/" element={<Storefront />} />
+            <Route path="/search" element={<SearchPage />} />
+            <Route path="/product/:id" element={<ProductPage />} />
+            <Route path="/cart" element={<CartPage />} />
+            <Route path="/checkout" element={<CheckoutPage />} />
+            <Route path="/orders/:ref" element={<CustomerOrderPage />} />
+            <Route path="/account" element={<AccountPage />} />
+            <Route path="/staff/login" element={<StaffLogin />} />
+
+            <Route path="/merchant" element={<MerchantArea />}>
+              <Route index element={<Navigate to="/merchant/orders" replace />} />
+              <Route path="products" element={<MerchantProducts />} />
+              <Route path="products/new" element={<MerchantProductEditor />} />
+              <Route path="products/:id/edit" element={<MerchantProductEditor />} />
+              <Route path="orders" element={<MerchantOrders />} />
+              <Route path="orders/:id" element={<MerchantOrderDetail />} />
+              <Route path="finance" element={<MerchantFinance />} />
+            </Route>
+
+            <Route path="/admin" element={<AdminArea />}>
+              <Route index element={<Navigate to="/admin/moderation" replace />} />
+              <Route path="moderation" element={<AdminModeration />} />
+              <Route path="moderation/:id" element={<AdminReview />} />
+              <Route path="audit" element={<AdminAudit />} />
+            </Route>
+
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </CartProvider>
+      </AuthProvider>
+    </BrowserRouter>);
+
+}
