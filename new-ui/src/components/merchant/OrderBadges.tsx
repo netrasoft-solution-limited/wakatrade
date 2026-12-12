@@ -2,7 +2,7 @@ import { ClockIcon } from 'lucide-react';
 import type { DeliveryStatus, FulfilmentMethod, FulfilmentStatus, PaymentStatus } from '../../data/merchantOrders';
 import { formatRemaining, formatTime } from '../../hooks/useNow';
 
-type Tone = 'green' | 'amber' | 'red' | 'blue' | 'neutral';
+export type Tone = 'green' | 'amber' | 'red' | 'blue' | 'neutral';
 
 const tones: Record<Tone, string> = {
   green: 'bg-brand-soft text-brand-dark',

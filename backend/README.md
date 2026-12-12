@@ -110,6 +110,9 @@ npm run test:e2e         # needs the seeded database
 | GET/POST | `/admin/reviews`, `/admin/reviews/:id/moderate` | Admin. Reported reviews; `{ action: hide|restore|dismiss, note }`. Hidden reviews aren't shown or counted. Audited |
 | GET/POST/PATCH | `/merchant/promotions`, `/merchant/promotions/:id` | Store-funded discounts: `PERCENT` (optional cap), `FIXED`, `FREE_DELIVERY`; a code (unique, upper case) or automatic; min spend, dates, total and per-customer limits. Owners create/pause; list includes paid-order results. Audited |
 | GET | `/stores/:slug/promotions` | Public. The store's live automatic offers (codes are never listed) |
+| GET | `/merchant/support/facts` | Live settings the Seller Centre help guides quote (acceptance window, reminder, payment holds, support hours) |
+| GET/POST | `/merchant/support/cases`, `/merchant/support/cases/:ref` | Seller Centre → Help. Any team member opens a case `{ topic, subject, body, orderRef? }` (their own order only), replies (`POST /:ref/messages`, reopens a solved case) or marks it solved (`POST /:ref/resolve`). At most 10 unresolved and 10 new a day per store; other stores' cases are 404 |
+| GET/POST | `/admin/support/cases`, `/:ref`, `/:ref/reply`, `/:ref/resolve` | Admin/support. `?status=OPEN|ANSWERED|RESOLVED|ALL` with counts, longest-waiting first. Replies notify the store in-app and email the person who opened it; resolving needs a note. Audited. New cases and store replies are emailed to `SUPPORT_EMAIL` if set |
 | — | `/checkout/quote`, `/checkout/orders` | Take `promoCode`. One promotion per store, whichever saves more; the discount is split across lines (commission on the discounted line), the ledger SALE and refunds are net of it, and a use is claimed under a row lock in the order transaction and given back if the unpaid order expires. The WhatsApp `prepare_checkout` tool takes `promo_code` |
 | GET | `/merchant/settings` | Store profile, delivery rates and pickup, team and pending invites, payout account (masked). Any team member |
 | PUT | `/merchant/settings/profile`, `/delivery` | Owners only (403 `OWNER_ONLY`). Delivery replaces all rates (≤ ₦50,000 each, no duplicate states; delivery or pickup required). Audited |
@@ -178,7 +181,7 @@ Payment-hold expiry, acceptance deadlines and refunds run every 30 s in each API
 
 ### Email (`src/messaging/email.service.ts`)
 
-`EMAIL_MODE=simulated` (default outside production) stores emails in the `Message` table instead of sending; `GET /dev/email/messages?email=` reads them (not registered in production). `EMAIL_MODE=resend` sends through Resend with `RESEND_API_KEY` and `EMAIL_FROM`. Resend's test sender `onboarding@resend.dev` only delivers to your own Resend account address; verify a domain in Resend to email anyone.
+`EMAIL_MODE=simulated` (default outside production) stores emails in the `Message` table instead of sending; `GET /dev/email/messages?email=` reads them (not registered in production). `EMAIL_MODE=resend` sends through Resend with `RESEND_API_KEY` and `EMAIL_FROM`. Resend's test sender `onboarding@resend.dev` only delivers to your own Resend account address; verify a domain in Resend to email anyone. `SUPPORT_EMAIL` (optional) receives new seller support cases and store replies.
 
 ### Sessions
 

@@ -16,6 +16,9 @@ import { MerchantNotifications } from './pages/MerchantNotifications';
 import { MerchantOverview } from './pages/MerchantOverview';
 import { MerchantReviews } from './pages/MerchantReviews';
 import { MerchantPromotions } from './pages/MerchantPromotions';
+import { MerchantHelp } from './pages/MerchantHelp';
+import { MerchantSupportCase } from './pages/MerchantSupportCase';
+import { AdminSupport, AdminSupportCase } from './pages/admin/AdminSupport';
 import { MerchantSettings } from './pages/MerchantSettings';
 import { MerchantShipments } from './pages/MerchantShipments';
 import { StaffInviteAccept } from './pages/StaffInviteAccept';
@@ -90,6 +93,8 @@ export function App() {
               <Route path="analytics" element={<MerchantAnalytics />} />
               <Route path="reviews" element={<MerchantReviews />} />
               <Route path="promotions" element={<MerchantPromotions />} />
+              <Route path="help" element={<MerchantHelp />} />
+              <Route path="help/cases/:ref" element={<MerchantSupportCase />} />
               <Route path="customers/:id" element={<MerchantCustomerDetail />} />
               <Route path="products" element={<MerchantProducts />} />
               <Route path="products/new" element={<MerchantProductEditor />} />
@@ -107,6 +112,8 @@ export function App() {
               <Route path="reviews" element={<AdminReviews />} />
               <Route path="merchants/:id" element={<AdminMerchantReview />} />
               <Route path="audit" element={<AdminAudit />} />
+              <Route path="support" element={<AdminSupport />} />
+              <Route path="support/:ref" element={<AdminSupportCase />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

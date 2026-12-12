@@ -60,6 +60,8 @@ export type Env = {
   RESEND_API_KEY: string;
   /** Sender, e.g. "WakaTrade <hello@yourdomain>". Resend's onboarding@resend.dev only delivers to your own Resend address. */
   EMAIL_FROM: string;
+  /** Where new seller support cases are emailed (optional; they always appear in the admin portal). */
+  SUPPORT_EMAIL: string;
 };
 
 export function validateEnv(raw: Record<string, unknown>): Env {
@@ -179,6 +181,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     EMAIL_MODE: emailMode as Env['EMAIL_MODE'],
     RESEND_API_KEY: resendKey,
     EMAIL_FROM: str('EMAIL_FROM', 'WakaTrade <onboarding@resend.dev>'),
+    SUPPORT_EMAIL: str('SUPPORT_EMAIL', ''),
   };
 
   if (problems.length)

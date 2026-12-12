@@ -32,19 +32,21 @@ model User {
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
-  roles          UserRole[]
-  memberships    MerchantMember[]
-  carts          Cart[]
-  orders         Order[]
-  auditEntries   AuditLog[]
-  decidedReviews ProductRevision[] @relation("RevisionDecider")
-  sessions       Session[]
-  conversations  AgentConversation[]
-  notifications  Notification[]
-  storeChats     StoreConversation[] @relation("CustomerChats")
-  reviews        Review[]
-  handovers      SupportHandover[]   @relation("HandoverCustomer")
-  handled        SupportHandover[]   @relation("HandoverResolver")
+  roles           UserRole[]
+  memberships     MerchantMember[]
+  carts           Cart[]
+  orders          Order[]
+  auditEntries    AuditLog[]
+  decidedReviews  ProductRevision[]   @relation("RevisionDecider")
+  sessions        Session[]
+  conversations   AgentConversation[]
+  notifications   Notification[]
+  storeChats      StoreConversation[] @relation("CustomerChats")
+  reviews         Review[]
+  handovers       SupportHandover[]   @relation("HandoverCustomer")
+  handled         SupportHandover[]   @relation("HandoverResolver")
+  supportCases    SupportCase[]       @relation("SupportCaseOpener")
+  supportMessages SupportMessage[]
 }
 
 model UserRole {
@@ -70,38 +72,38 @@ enum MemberRole {
 }
 
 model Merchant {
-  id            String         @id @default(uuid()) @db.Uuid
-  slug          String         @unique
-  name          String
-  city          String
-  state         String
-  status        MerchantStatus @default(PENDING_VERIFICATION)
-  verifiedAt    DateTime?
+  id                  String         @id @default(uuid()) @db.Uuid
+  slug                String         @unique
+  name                String
+  city                String
+  state               String
+  status              MerchantStatus @default(PENDING_VERIFICATION)
+  verifiedAt          DateTime?
   /// Where customers collect orders; null if the merchant offers no pickup.
-  pickupAddress String?
+  pickupAddress       String?
   // Application (PRD §8.1), reviewed by an administrator.
   /// What the business sells, in the applicant's words.
-  sells           String?
-  businessAddress String?
+  sells               String?
+  businessAddress     String?
   /// CAC registration number (RC… or BN…), if registered.
-  cacNumber       String?
-  contactEmail    String?
-  contactPhone    String?
-  submittedAt     DateTime?
-  reviewedAt      DateTime?
-  reviewedById    String?        @db.Uuid
+  cacNumber           String?
+  contactEmail        String?
+  contactPhone        String?
+  submittedAt         DateTime?
+  reviewedAt          DateTime?
+  reviewedById        String?        @db.Uuid
   /// Shown to the merchant: why the application was rejected, or a note on approval.
-  reviewNote      String?
+  reviewNote          String?
   /// Shown on the store page.
-  description     String?
+  description         String?
   // Where payouts go (PRD §11.3). The name comes from the bank (Paystack resolve), not the merchant.
   payoutBankCode      String?
   payoutBankName      String?
   payoutAccountNumber String?
   payoutAccountName   String?
   payoutVerifiedAt    DateTime?
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
 
   members         MerchantMember[]
   invites         StaffInvite[]
@@ -109,6 +111,7 @@ model Merchant {
   conversations   StoreConversation[]
   reviews         Review[]
   promotions      Promotion[]
+  supportCases    SupportCase[]
   deliveryRates   DeliveryRate[]
   products        Product[]
   variants        Variant[]
@@ -199,7 +202,7 @@ model Product {
   merchant  Merchant          @relation(fields: [merchantId], references: [id])
   category  Category?         @relation(fields: [categoryId], references: [id])
   images    ProductImage[]
-  reviews        Review[]
+  reviews   Review[]
   variants  Variant[]
   revisions ProductRevision[]
 
@@ -429,7 +432,7 @@ model Order {
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
-  customer       User?              @relation(fields: [customerId], references: [id])
+  customer       User?                 @relation(fields: [customerId], references: [id])
   merchantOrders MerchantOrder[]
   payments       Payment[]
   reservations   StockReservation[]
@@ -470,8 +473,8 @@ model MerchantOrder {
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
-  order         Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  merchant      Merchant      @relation(fields: [merchantId], references: [id])
+  order         Order                @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  merchant      Merchant             @relation(fields: [merchantId], references: [id])
   items         OrderItem[]
   events        OrderEvent[]
   ledgerEntries LedgerEntry[]
@@ -479,6 +482,7 @@ model MerchantOrder {
   conversation  StoreConversation?
   reviews       Review[]
   redemption    PromotionRedemption?
+  supportCases  SupportCase[]
 
   @@index([merchantId, fulfilmentStatus])
   @@index([fulfilmentStatus, acceptBy])
@@ -772,18 +776,18 @@ model AuditLog {
 /// the exact history sent to the model, append-only; after a long quiet gap a new
 /// conversation starts instead of trimming the old one.
 model AgentConversation {
-  id            String    @id @default(uuid()) @db.Uuid
+  id            String            @id @default(uuid()) @db.Uuid
   phone         String
-  userId        String    @db.Uuid
-  messages      Json      @default("[]")
-  turns         Int       @default(0)
+  userId        String            @db.Uuid
+  messages      Json              @default("[]")
+  turns         Int               @default(0)
   /// Model usage, for messaging cost per order (PRD §3.2, §7.1).
-  inputTokens   Int       @default(0)
-  outputTokens  Int       @default(0)
-  createdAt     DateTime  @default(now())
-  lastMessageAt DateTime  @default(now())
+  inputTokens   Int               @default(0)
+  outputTokens  Int               @default(0)
+  createdAt     DateTime          @default(now())
+  lastMessageAt DateTime          @default(now())
   closedAt      DateTime?
-  user          User      @relation(fields: [userId], references: [id])
+  user          User              @relation(fields: [userId], references: [id])
   handovers     SupportHandover[]
 
   @@index([phone, lastMessageAt])
@@ -973,4 +977,60 @@ model PromotionRedemption {
   merchantOrder   MerchantOrder @relation(fields: [merchantOrderId], references: [id], onDelete: Cascade)
 
   @@index([promotionId, customerId])
+}
+
+enum SupportTopic {
+  ORDERS
+  PAYMENTS
+  PRODUCTS
+  ACCOUNT
+  TECHNICAL
+  OTHER
+}
+
+/// OPEN: waiting for WakaTrade. ANSWERED: WakaTrade replied, waiting for the store. RESOLVED: closed.
+enum SupportCaseStatus {
+  OPEN
+  ANSWERED
+  RESOLVED
+}
+
+/// A store's question or problem for WakaTrade (Seller Centre → Help).
+model SupportCase {
+  id              String            @id @default(uuid()) @db.Uuid
+  /// e.g. SC-261212-K7Q2
+  ref             String            @unique
+  merchantId      String            @db.Uuid
+  openedById      String            @db.Uuid
+  topic           SupportTopic
+  subject         String
+  /// The store's part of an order this is about, if any.
+  merchantOrderId String?           @db.Uuid
+  status          SupportCaseStatus @default(OPEN)
+  lastMessageAt   DateTime          @default(now())
+  resolvedAt      DateTime?
+  resolutionNote  String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  merchant        Merchant          @relation(fields: [merchantId], references: [id])
+  openedBy        User              @relation("SupportCaseOpener", fields: [openedById], references: [id])
+  merchantOrder   MerchantOrder?    @relation(fields: [merchantOrderId], references: [id])
+  messages        SupportMessage[]
+
+  @@index([merchantId, lastMessageAt])
+  @@index([status, lastMessageAt])
+}
+
+model SupportMessage {
+  id        String      @id @default(uuid()) @db.Uuid
+  caseId    String      @db.Uuid
+  authorId  String      @db.Uuid
+  /// True when written by WakaTrade staff, false when by the store's team.
+  fromStaff Boolean
+  body      String
+  createdAt DateTime    @default(now())
+  case      SupportCase @relation(fields: [caseId], references: [id])
+  author    User        @relation(fields: [authorId], references: [id])
+
+  @@index([caseId, createdAt])
 }

@@ -77,6 +77,7 @@ function OrderView({ order: o }: {order: MerchantOrder;}) {
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 className="text-2xl font-semibold tracking-tight">{o.ref}</h1>
         <FulfilmentPill status={o.fulfilment} />
+        <Link to={`/merchant/help?new=1&order=${encodeURIComponent(o.ref)}`} className="ml-auto text-sm font-medium text-brand-dark hover:underline">Get help with this order</Link>
       </div>
       <p className="mt-1 text-sm text-neutral-600">
         {o.channel === 'whatsapp' ?

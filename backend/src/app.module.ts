@@ -12,6 +12,7 @@ import { HealthController } from './health/health.controller';
 import { MerchantsModule } from './merchants/merchants.controller';
 import { MessagesModule } from './messages/messages.module';
 import { ReviewsModule } from './reviews/reviews.module';
+import { SupportModule } from './support/support.module';
 import { MessagingModule } from './messaging/messaging.module';
 import { PrismaModule } from './prisma/prisma.service';
 import { RedisModule } from './redis/redis.service';
@@ -37,6 +38,7 @@ import { WhatsAppModule } from './whatsapp/whatsapp.controller';
     MerchantsModule,
     MessagesModule,
     ReviewsModule,
+    SupportModule,
     WhatsAppModule,
   ],
   controllers: [HealthController],

@@ -6,6 +6,7 @@ import {
   CreditCardIcon,
   FactoryIcon,
   InfoIcon,
+  LifeBuoyIcon,
   MessageSquareIcon,
   PackageIcon,
   PlusIcon,
@@ -54,6 +55,7 @@ const adminPrimary: NavItem[] = [
 { label: 'Moderation', icon: ShieldCheckIcon, to: '/admin/moderation' },
 { label: 'Merchants', icon: StoreIcon, to: '/admin/merchants' },
 { label: 'Reviews', icon: StarIcon, to: '/admin/reviews' },
+{ label: 'Support', icon: LifeBuoyIcon, to: '/admin/support' },
 { label: 'Orders', icon: ShoppingBagIcon },
 { label: 'Payments', icon: CreditCardIcon },
 { label: 'Disputes', icon: ScaleIcon }];
@@ -113,7 +115,7 @@ export function PortalSidebar({ variant = 'merchant', badges = {} }: PortalSideb
           </nav>
 
           <div className="mt-auto flex flex-col gap-1 border-t border-line pb-5 pt-4">
-            <SidebarLink item={{ label: 'Help', icon: InfoIcon }} />
+            <SidebarLink item={{ label: 'Help', icon: InfoIcon, to: admin ? undefined : '/merchant/help' }} />
             <SidebarLink item={{ label: 'Settings', icon: SettingsIcon, to: admin ? undefined : '/merchant/settings' }} />
             <SignedInAs admin={admin} />
           </div>
