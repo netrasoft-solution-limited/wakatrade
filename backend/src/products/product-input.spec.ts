@@ -78,11 +78,10 @@ describe('listing validation', () => {
       ],
     };
     const bad = 'Upload the photo here (JPG, PNG or WebP).';
+    // https addresses pass here; whether they're the store's own uploads is checked on save.
     expect(validateContent(c, true)).toEqual({
       'images[3]': bad,
       'images[4]': bad,
-      'images[5]': bad,
-      'images[6]': bad,
     });
   });
 });

@@ -29,10 +29,14 @@ export const LIMITS = {
 };
 
 export const SKU = /^[A-Z0-9][A-Z0-9-_.]{1,39}$/;
-/** A photo uploaded through WakaTrade (Publitio, or the local folder in development). */
+/**
+ * A photo uploaded through WakaTrade: an https address from the storage provider
+ * (whatever shape it returns) or the local folder in development. Whether it is
+ * really this store's upload is checked against the Upload table when saving.
+ */
 export const UPLOADED_IMAGE =
-  /^(https:\/\/media\.publit\.io\/[\w./,-]{4,300}\.(jpe?g|png|webp)|\/api\/v1\/files\/[0-9a-f-]{36}\.(jpg|png|webp))$/i;
-/** Image references: bundled sample assets (site-relative) or the store's own uploads. */
+  /^(https:\/\/[^\s"'<>]{8,500}|\/api\/v1\/files\/[0-9a-f-]{36}\.(jpg|png|webp))$/i;
+/** Image references: bundled sample assets (site-relative) or uploads. */
 const IMAGE = /^\/[\w.-]+\.(jpe?g|png|webp)$/i;
 const isImage = (url: string) => IMAGE.test(url) || UPLOADED_IMAGE.test(url);
 

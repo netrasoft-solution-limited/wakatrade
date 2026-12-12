@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { Prisma, ProductStatus } from '@prisma/client';
@@ -119,6 +120,8 @@ export function productView(p: ProductFull, categories: Category[]) {
  */
 @Injectable()
 export class MerchantProductsService {
+  private readonly logger = new Logger(MerchantProductsService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   private categories() {
@@ -492,8 +495,12 @@ export class MerchantProductsService {
         ).map((u) => u.url),
       );
       c.images.forEach((u, i) => {
-        if (UPLOADED_IMAGE.test(u) && !own.has(u) && !errors[`images[${i}]`])
+        if (UPLOADED_IMAGE.test(u) && !own.has(u) && !errors[`images[${i}]`]) {
           errors[`images[${i}]`] = 'Upload this photo again from your device.';
+          this.logger.warn(
+            `Listing photo refused for store ${merchantId}: not one of its uploads (${u.slice(0, 200)})`,
+          );
+        }
       });
     }
     if (Object.keys(errors).length) throw fieldError(errors);

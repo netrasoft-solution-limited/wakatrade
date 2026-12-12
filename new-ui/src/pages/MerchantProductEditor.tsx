@@ -455,6 +455,17 @@ function EditorForm({ existing }: {existing?: MerchantProduct;}) {
 
 /* ---------- Images ---------- */
 
+/**
+ * Quick check before uploading. Some browsers and apps report no type (or a
+ * generic one) for perfectly good photos, so fall back to the file name; the
+ * server reads the file itself and has the final say.
+ */
+function looksLikePhoto(f: File) {
+  if (LIMITS.imageTypes.includes(f.type)) return true;
+  const generic = !f.type || f.type === 'application/octet-stream';
+  return generic && /\.(jpe?g|png|webp)$/i.test(f.name);
+}
+
 function ImagesCard({
   images,
   error,
@@ -477,7 +488,7 @@ function ImagesCard({
     const accepted: File[] = [];
     const problems: string[] = [];
     Array.from(files).forEach((f) => {
-      if (!LIMITS.imageTypes.includes(f.type)) problems.push(`${f.name} isn’t a JPG, PNG or WebP image.`);else
+      if (!looksLikePhoto(f)) problems.push(`${f.name} isn’t a JPG, PNG or WebP image.`);else
       if (f.size > LIMITS.imageBytesMax) problems.push(`${f.name} is larger than 5 MB.`);else
       if (accepted.length >= room) problems.push(`You can add up to ${LIMITS.imagesMax} photos.`);else
       accepted.push(f);

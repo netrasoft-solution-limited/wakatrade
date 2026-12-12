@@ -153,6 +153,26 @@ describe('Photo uploads', () => {
     ]).expect(400);
     expect(
       (outside.body as { errors: Record<string, string> }).errors['images[0]'],
-    ).toContain('Upload the photo here');
+    ).toContain('Upload this photo again');
+
+    // Whatever shape the provider's address takes, the store's own upload is accepted.
+    const odd = `https://media.publit.io/file/wakatrade/Iya-Basira_${tag}.PNG?v=2`;
+    await prisma.upload.create({
+      data: {
+        merchantId: a.id,
+        uploadedById: (
+          await prisma.user.findFirstOrThrow({
+            where: { email: `upl-a-${tag}@example.test` },
+          })
+        ).id,
+        provider: 'publitio',
+        providerId: `pub${tag}`,
+        url: odd,
+        contentType: 'image/png',
+        bytes: 1234,
+      },
+    });
+    await draft(a.auth, [odd]).expect(201);
+    await draft(b.auth, [odd]).expect(400);
   });
 });

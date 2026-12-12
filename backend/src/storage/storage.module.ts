@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Controller,
+  Logger,
   Get,
   Module,
   NotFoundException,
@@ -38,6 +39,8 @@ class StoreQuery {
 @UseGuards(AuthGuard)
 @Roles('MERCHANT')
 export class MerchantUploadsController {
+  private readonly logger = new Logger(MerchantUploadsController.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
@@ -60,11 +63,15 @@ export class MerchantUploadsController {
     if (!file?.buffer?.length)
       throw new BadRequestException('Choose a photo to upload.');
     const type = sniffImage(file.buffer);
-    if (!type)
+    if (!type) {
+      this.logger.warn(
+        `Upload refused for store ${store.slug}: not JPG/PNG/WebP (browser said ${file.mimetype}, ${file.size} bytes, starts ${file.buffer.subarray(0, 12).toString('hex')})`,
+      );
       throw new BadRequestException({
         code: 'NOT_AN_IMAGE',
         message: 'That file isn’t a JPG, PNG or WebP photo.',
       });
+    }
     await this.limiter.hit(
       `upload:store:${store.id}`,
       300,
@@ -75,6 +82,9 @@ export class MerchantUploadsController {
       file.buffer,
       type,
       `${store.slug}-${Date.now()}`,
+    );
+    this.logger.log(
+      `Stored ${type.mime} (${file.buffer.length} bytes) for store ${store.slug} on ${saved.provider}: ${saved.url}`,
     );
     await this.prisma.upload.create({
       data: {
