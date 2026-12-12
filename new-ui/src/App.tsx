@@ -8,6 +8,7 @@ import { CustomerOrderPage } from './pages/CustomerOrderPage';
 import { MerchantFinance } from './pages/MerchantFinance';
 import { MerchantOrderDetail } from './pages/MerchantOrderDetail';
 import { MerchantOrders } from './pages/MerchantOrders';
+import { MerchantOverview } from './pages/MerchantOverview';
 import { MerchantProductEditor } from './pages/MerchantProductEditor';
 import { MerchantProducts } from './pages/MerchantProducts';
 import { ProductPage } from './pages/ProductPage';
@@ -67,7 +68,8 @@ export function App() {
             <Route path="/sell" element={<SellPage />} />
 
             <Route path="/merchant" element={<MerchantArea />}>
-              <Route index element={<Navigate to="/merchant/orders" replace />} />
+              <Route index element={<Navigate to="/merchant/overview" replace />} />
+              <Route path="overview" element={<MerchantOverview />} />
               <Route path="products" element={<MerchantProducts />} />
               <Route path="products/new" element={<MerchantProductEditor />} />
               <Route path="products/:id/edit" element={<MerchantProductEditor />} />

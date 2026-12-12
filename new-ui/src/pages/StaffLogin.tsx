@@ -5,7 +5,7 @@ import { LockIcon, ShoppingBasketIcon } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
 import { useAuth, type User } from '../state/AuthStore';
 
-const home = (u: User) => u.roles.includes('ADMIN') ? '/admin' : '/merchant';
+const home = (u: User) => u.roles.includes('ADMIN') ? '/admin' : '/merchant/overview';
 
 /** Email and password for merchants and WakaTrade staff (customers use their phone). */
 export function StaffLogin() {

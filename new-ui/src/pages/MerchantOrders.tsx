@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronRightIcon, GlobeIcon, InboxIcon, MessageCircleIcon, ShoppingBagIcon } from 'lucide-react';
 import { PortalSidebar } from '../components/portal/PortalSidebar';
 import { PortalHeader } from '../components/portal/PortalHeader';
@@ -29,7 +29,9 @@ export const orderPath = (o: MerchantOrder) => `/merchant/orders/${o.id}`;
 
 export function MerchantOrders() {
   const now = useNow();
-  const [tab, setTab] = useState<TabId>('accept');
+  // ?tab=ship etc. opens a tab directly (links from the store overview).
+  const [urlParams] = useSearchParams();
+  const [tab, setTab] = useState<TabId>(() => tabs.find((t) => t.id === urlParams.get('tab'))?.id ?? 'accept');
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
   useEffect(() => {
