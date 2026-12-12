@@ -11,6 +11,8 @@ const TITLES: [RegExp, string][] = [
 [/^\/orders\//, 'Your order'],
 [/^\/account/, 'Your account'],
 [/^\/sell/, 'Sell on WakaTrade'],
+[/^\/privacy/, 'Privacy policy'],
+[/^\/terms/, 'Terms of use'],
 [/^\/staff\/login/, 'Sign in'],
 [/^\/staff\/(invite|join)/, 'Join the team'],
 [/^\/staff\/reset/, 'Reset password'],
@@ -34,6 +36,8 @@ const TITLES: [RegExp, string][] = [
 [/^\/admin\/reviews/, 'Reviews · Admin'],
 [/^\/admin\/support/, 'Support · Admin'],
 [/^\/admin\/team/, 'Team · Admin'],
+[/^\/admin\/chats/, 'WhatsApp chats · Admin'],
+[/^\/admin\/refunds/, 'Refunds · Admin'],
 [/^\/admin\/audit/, 'Audit log · Admin']];
 
 

@@ -448,6 +448,9 @@ export function CheckoutPage() {
             <p className="mt-3 text-xs text-neutral-500">
               We hold your items for {paymentMethods.find((m) => m.id === payment)?.holdMinutes} minutes while you pay.
             </p>
+            <p className="mt-2 text-xs text-neutral-500">
+              By placing your order you agree to our <Link to="/terms" className="underline">Terms of use</Link> and <Link to="/privacy" className="underline">Privacy policy</Link>.
+            </p>
           </aside>
         </div>
       </div>

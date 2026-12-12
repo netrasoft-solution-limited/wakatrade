@@ -240,6 +240,9 @@ function ApplicationForm({ onDone }: {onDone: (a: Application) => void;}) {
         </button>
         {!codeCurrent && <p className="text-sm text-neutral-600">Confirm your email with a code to submit.</p>}
       </div>
+      <p className="text-xs text-neutral-500">
+        By applying you agree to our <Link to="/terms" className="underline">Terms of use</Link>, including the rules for sellers, and our <Link to="/privacy" className="underline">Privacy policy</Link>.
+      </p>
     </form>);
 
 }

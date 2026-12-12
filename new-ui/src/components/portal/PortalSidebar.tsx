@@ -13,6 +13,7 @@ import {
   MessageSquareIcon,
   PackageIcon,
   PlusIcon,
+  RotateCcwIcon,
   ScaleIcon,
   ScrollTextIcon,
   SettingsIcon,
@@ -59,6 +60,8 @@ const adminPrimary: NavItem[] = [
 { label: 'Merchants', icon: StoreIcon, to: '/admin/merchants' },
 { label: 'Reviews', icon: StarIcon, to: '/admin/reviews' },
 { label: 'Support', icon: LifeBuoyIcon, to: '/admin/support' },
+{ label: 'WhatsApp chats', icon: MessageSquareIcon, to: '/admin/chats' },
+{ label: 'Refunds', icon: RotateCcwIcon, to: '/admin/refunds' },
 { label: 'Orders', icon: ShoppingBagIcon },
 { label: 'Payments', icon: CreditCardIcon },
 { label: 'Disputes', icon: ScaleIcon }];
@@ -69,7 +72,7 @@ const adminSecondary: NavItem[] = [
 { label: 'Audit log', icon: ScrollTextIcon, to: '/admin/audit' }];
 
 /** What support agents see: the support pages only. */
-const supportOnly = new Set(['Support']);
+const supportOnly = new Set(['Support', 'WhatsApp chats']);
 
 type PortalSidebarProps = {
   variant?: 'merchant' | 'admin';
@@ -147,7 +150,7 @@ export function PortalSidebar({ variant = 'merchant', badges = {} }: PortalSideb
 /** Sections in the phone tab bar; everything else is under "More". */
 const MOBILE_TABS: Record<'merchant' | 'admin', string[]> = {
   merchant: ['Store overview', 'Orders', 'Products', 'Messages'],
-  admin: ['Moderation', 'Merchants', 'Support']
+  admin: ['Moderation', 'Support', 'WhatsApp chats']
 };
 
 /**

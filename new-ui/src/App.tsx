@@ -20,6 +20,8 @@ import { MerchantHelp } from './pages/MerchantHelp';
 import { MerchantSupportCase } from './pages/MerchantSupportCase';
 import { AdminSupport, AdminSupportCase } from './pages/admin/AdminSupport';
 import { AdminTeam } from './pages/admin/AdminTeam';
+import { AdminChat, AdminChats } from './pages/admin/AdminChats';
+import { AdminRefunds } from './pages/admin/AdminRefunds';
 import { MerchantSettings } from './pages/MerchantSettings';
 import { MerchantShipments } from './pages/MerchantShipments';
 import { StaffInviteAccept } from './pages/StaffInviteAccept';
@@ -39,6 +41,8 @@ import { AdminReviews } from './pages/admin/AdminReviews';
 import { AdminReview } from './pages/admin/AdminReview';
 import { AuthProvider, useAuth } from './state/AuthStore';
 import { RouteTitle } from './components/RouteTitle';
+import { PrivacyPage } from './pages/legal/PrivacyPage';
+import { TermsPage } from './pages/legal/TermsPage';
 import { CartProvider } from './state/CartStore';
 import { MerchantProductsProvider } from './state/MerchantProductsStore';
 
@@ -117,7 +121,10 @@ export function App() {
             <Route path="/admin" element={<AdminArea />}>
               <Route path="support" element={<AdminSupport />} />
               <Route path="support/:ref" element={<AdminSupportCase />} />
+              <Route path="chats" element={<AdminChats />} />
+              <Route path="chats/:id" element={<AdminChat />} />
               <Route element={<AdminOnly />}>
+                <Route path="refunds" element={<AdminRefunds />} />
                 <Route index element={<Navigate to="/admin/moderation" replace />} />
                 <Route path="moderation" element={<AdminModeration />} />
                 <Route path="moderation/:id" element={<AdminReview />} />
@@ -129,6 +136,8 @@ export function App() {
               </Route>
             </Route>
 
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </CartProvider>
