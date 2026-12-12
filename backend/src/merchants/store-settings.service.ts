@@ -560,6 +560,8 @@ export class StoreSettingsService {
           payoutAccountNumber: r.accountNumber,
           payoutAccountName: r.accountName,
           payoutVerifiedAt: new Date(),
+          // A new account needs a new Paystack recipient before the next payout.
+          payoutRecipientCode: null,
         },
       }),
       this.audit(user, 'store.payout_account_changed', store.id, {

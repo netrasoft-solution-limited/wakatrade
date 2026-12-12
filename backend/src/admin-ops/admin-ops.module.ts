@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { CheckoutModule } from '../checkout/checkout.controller';
+import { PaymentsModule } from '../payments/payments.controller';
+import { AdminPayoutsController } from './admin-payouts.controller';
 import {
   AdminCommissionController,
   MerchantCommissionController,
@@ -12,13 +14,14 @@ import {
 
 /** Admin operations: order and payment lookup, customer restrictions. */
 @Module({
-  imports: [CheckoutModule],
+  imports: [CheckoutModule, PaymentsModule],
   controllers: [
     AdminOrdersController,
     AdminPaymentsController,
     AdminCustomersController,
     AdminCommissionController,
     MerchantCommissionController,
+    AdminPayoutsController,
   ],
 })
 export class AdminOpsModule {}

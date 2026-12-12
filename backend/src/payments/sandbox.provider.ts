@@ -9,6 +9,9 @@ import {
   type PaymentProvider,
   type RefundInput,
   type RefundResult,
+  type TransferInput,
+  type TransferResult,
+  type TransferStatus,
   type VerifyResult,
   type WebhookEvent,
 } from './provider';
@@ -30,6 +33,14 @@ export type SandboxRefund = {
 const key = (reference: string) => `sandbox:txn:${reference}`;
 const refundKey = (id: string) => `sandbox:refund:${id}`;
 const refundedKey = (reference: string) => `sandbox:refunded:${reference}`;
+const transferKey = (reference: string) => `sandbox:transfer:${reference}`;
+
+export type SandboxTransfer = {
+  amountKobo: string;
+  recipientCode: string;
+  status: TransferStatus;
+  transferCode: string;
+};
 
 /**
  * Local stand-in for Paystack (development and tests only). It keeps its own
@@ -169,6 +180,79 @@ export class SandboxProvider implements PaymentProvider {
     });
   }
 
+  /** Recipients are just the account, encoded; 0000000000 can't receive. */
+  createRecipient(input: {
+    name: string;
+    accountNumber: string;
+    bankCode: string;
+  }) {
+    if (input.accountNumber === '0000000000')
+      return Promise.reject(new ProviderError('Invalid account', true));
+    return Promise.resolve({
+      recipientCode: `RCP_sandbox_${input.bankCode}_${input.accountNumber}`,
+    });
+  }
+
+  /**
+   * Transfers start pending, like Paystack's; complete them with
+   * POST /dev/payments/sandbox/transfers/:reference. Amounts ending in 13 kobo
+   * fail at once (to test refusals); references are unique, as with Paystack.
+   */
+  async transfer(input: TransferInput): Promise<TransferResult> {
+    if (!/^RCP_/.test(input.recipientCode))
+      throw new ProviderError('Unknown recipient', true);
+    if (input.amountKobo % 100n === 13n)
+      throw new ProviderError('Insufficient balance', true);
+    const t: SandboxTransfer = {
+      amountKobo: input.amountKobo.toString(),
+      recipientCode: input.recipientCode,
+      status: 'pending',
+      transferCode: `TRF_${randomToken(8)}`,
+    };
+    const created = await this.redis.client.set(
+      transferKey(input.reference),
+      JSON.stringify(t),
+      'EX',
+      7 * 86_400,
+      'NX',
+    );
+    if (!created) throw new ProviderError('Duplicate transfer reference', true);
+    return { status: t.status, transferCode: t.transferCode };
+  }
+
+  async loadTransfer(reference: string): Promise<SandboxTransfer> {
+    const raw = await this.redis.client.get(transferKey(reference));
+    if (!raw) throw new ProviderError('Transfer not found', true);
+    return JSON.parse(raw) as SandboxTransfer;
+  }
+
+  async saveTransfer(reference: string, t: SandboxTransfer) {
+    await this.redis.client.set(
+      transferKey(reference),
+      JSON.stringify(t),
+      'KEEPTTL',
+    );
+  }
+
+  async verifyTransfer(reference: string): Promise<TransferResult> {
+    const t = await this.loadTransfer(reference);
+    return { status: t.status, transferCode: t.transferCode };
+  }
+
+  /** A signed transfer webhook shaped like Paystack's. */
+  signedTransferWebhook(reference: string, t: SandboxTransfer) {
+    const body = JSON.stringify({
+      event: `transfer.${t.status}`,
+      data: {
+        reference,
+        transfer_code: t.transferCode,
+        amount: Number(t.amountKobo),
+        status: t.status,
+      },
+    });
+    return { body, signature: this.sign(body) };
+  }
+
   private refundResult(id: string, r: SandboxRefund): RefundResult {
     return {
       providerRef: id,
@@ -235,6 +319,12 @@ export class SandboxProvider implements PaymentProvider {
         refund_reference?: string;
       };
     };
+    if (b.event?.startsWith('transfer.'))
+      return {
+        eventId: `${b.event}:${b.data?.reference ?? 'none'}`,
+        type: 'transfer.update',
+        reference: b.data?.reference ?? null,
+      };
     if (b.event?.startsWith('refund.'))
       return {
         eventId: `${b.event}:${b.data?.refund_reference ?? 'none'}`,

@@ -30,7 +30,8 @@ export type Payout = {
   id: string;
   ref: string;
   date: string;
-  status: 'paid' | 'scheduled';
+  /** scheduled: waiting for WakaTrade's approval; sending: with the bank; not_sent: held back or failed (the money stays in the balance). */
+  status: 'paid' | 'scheduled' | 'sending' | 'not_sent';
   account: string;
   amount: number;
   entries: number;
@@ -88,7 +89,7 @@ f.payouts.map((p) => ({
   id: p.ref,
   ref: p.ref,
   date: p.paidAt ?? p.scheduledFor,
-  status: p.status === 'PAID' ? 'paid' : 'scheduled',
+  status: p.status === 'PAID' ? 'paid' : p.status === 'PROCESSING' ? 'sending' : p.status === 'SCHEDULED' ? 'scheduled' : 'not_sent',
   account: settlementAccount(f),
   amount: naira(p.amountKobo),
   entries: p.entries
@@ -130,7 +131,7 @@ export function summarise(ledger: LedgerEntry[], from: number, to: number): Peri
     adjustments,
     net: gross + commission + refunds + adjustments,
     // `|| 0` avoids showing "-₦0".
-    paidOut: -sumWhere(inRange, (e) => e.type === 'payout') || 0,
+    paidOut: -sumWhere(inRange, (e) => e.type === 'payout' && e.status !== 'reversed') || 0,
     orders: inRange.filter((e) => e.type === 'sale').length
   };
 }

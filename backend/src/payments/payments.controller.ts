@@ -29,6 +29,7 @@ import { RefundSweepService } from './refund-sweep.service';
 import { RefundsService } from './refunds.service';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './provider';
 import { PaystackProvider } from './paystack.provider';
+import { PayoutsService } from './payouts.service';
 import { SandboxProvider } from './sandbox.provider';
 
 const REF = /^WT-\d{6}-[A-Z0-9]{4,8}$/;
@@ -74,6 +75,11 @@ export class PaymentsController {
       req.body,
     );
   }
+}
+
+class SandboxTransferBody {
+  @IsIn(['success', 'failed', 'reversed'])
+  outcome!: 'success' | 'failed' | 'reversed';
 }
 
 class SandboxRefundBody {
@@ -141,6 +147,33 @@ export class SandboxPaymentsController {
     return { status: refund.status, webhook: result };
   }
 
+  /** Settles a sandbox transfer (payout) and delivers the signed transfer webhook, like Paystack would. */
+  @Post('transfers/:reference')
+  @HttpCode(200)
+  async completeTransfer(
+    @Param('reference') reference: string,
+    @Body() body: SandboxTransferBody,
+  ) {
+    if (!/^[a-z0-9_-]{16,50}$/.test(reference)) throw new BadRequestException();
+    const sandbox = this.sandbox();
+    const t = await sandbox.loadTransfer(reference);
+    if (
+      t.status === 'pending' ||
+      (t.status === 'success' && body.outcome === 'reversed')
+    ) {
+      t.status = body.outcome;
+      await sandbox.saveTransfer(reference, t);
+    }
+    const hook = sandbox.signedTransferWebhook(reference, t);
+    const result = await this.payments.handleWebhook(
+      'sandbox',
+      Buffer.from(hook.body),
+      { 'x-sandbox-signature': hook.signature },
+      JSON.parse(hook.body),
+    );
+    return { status: t.status, webhook: result };
+  }
+
   @Get(':reference')
   @Header('Content-Type', 'text/html; charset=utf-8')
   @Header('Cache-Control', 'no-store')
@@ -200,6 +233,7 @@ export class SandboxPaymentsController {
     PaymentsService,
     RefundsService,
     RefundSweepService,
+    PayoutsService,
     {
       provide: PAYMENT_PROVIDER,
       inject: [ConfigService, RedisService],
@@ -223,6 +257,7 @@ export class SandboxPaymentsController {
     PaymentsService,
     RefundsService,
     RefundSweepService,
+    PayoutsService,
     PAYMENT_PROVIDER,
   ],
 })

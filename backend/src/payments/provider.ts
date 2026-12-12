@@ -34,8 +34,13 @@ export type RefundResult = {
 export type WebhookEvent = {
   /** Unique per event, used to process each webhook once. */
   eventId: string;
-  type: 'charge.success' | 'charge.failed' | 'refund.update' | 'other';
-  /** Transaction reference (for refund events, the refunded payment's). */
+  type:
+    | 'charge.success'
+    | 'charge.failed'
+    | 'refund.update'
+    | 'transfer.update'
+    | 'other';
+  /** Transaction reference (for refund events, the refunded payment's; for transfers, the payout's). */
   reference: string | null;
 };
 
@@ -79,9 +84,40 @@ export interface PaymentProvider {
     accountNumber: string,
     bankCode: string,
   ): Promise<{ accountName: string }>;
+  /** Registers a bank account to send transfers to (Paystack "transfer recipient"). */
+  createRecipient(input: {
+    name: string;
+    accountNumber: string;
+    bankCode: string;
+  }): Promise<{ recipientCode: string }>;
+  /** Sends money from the WakaTrade balance to a recipient. */
+  transfer(input: TransferInput): Promise<TransferResult>;
+  /** Server-to-server status check; the only thing trusted to mark a payout paid. */
+  verifyTransfer(reference: string): Promise<TransferResult>;
 }
 
 export type Bank = { code: string; name: string };
+
+export type TransferInput = {
+  /** Our unique reference (the payout ref, lower case). */
+  reference: string;
+  amountKobo: bigint;
+  recipientCode: string;
+  reason: string;
+};
+
+/**
+ * Paystack transfer states, simplified. `otp` means the Paystack account still
+ * requires an OTP for transfers, which must be switched off for API payouts.
+ */
+export type TransferStatus =
+  'success' | 'pending' | 'failed' | 'reversed' | 'otp';
+
+export type TransferResult = {
+  status: TransferStatus;
+  transferCode: string | null;
+  reason?: string;
+};
 
 export const PAYMENT_PROVIDER = Symbol('PAYMENT_PROVIDER');
 

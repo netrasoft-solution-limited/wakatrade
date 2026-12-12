@@ -25,6 +25,7 @@ import { AdminRefunds } from './pages/admin/AdminRefunds';
 import { AdminOrder, AdminOrders } from './pages/admin/AdminOrders';
 import { AdminPayments } from './pages/admin/AdminPayments';
 import { AdminCommission } from './pages/admin/AdminCommission';
+import { AdminPayouts } from './pages/admin/AdminPayouts';
 import { AdminCustomer, AdminCustomers } from './pages/admin/AdminCustomers';
 import { MerchantSettings } from './pages/MerchantSettings';
 import { MerchantShipments } from './pages/MerchantShipments';
@@ -133,6 +134,7 @@ export function App() {
                 <Route path="refunds" element={<AdminRefunds />} />
                 <Route path="payments" element={<AdminPayments />} />
                 <Route path="commission" element={<AdminCommission />} />
+                <Route path="payouts" element={<AdminPayouts />} />
                 <Route path="customers" element={<AdminCustomers />} />
                 <Route path="customers/:id" element={<AdminCustomer />} />
                 <Route index element={<Navigate to="/admin/moderation" replace />} />

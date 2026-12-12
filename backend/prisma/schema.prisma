@@ -109,6 +109,8 @@ model Merchant {
   payoutAccountNumber String?
   payoutAccountName   String?
   payoutVerifiedAt    DateTime?
+  /// Paystack transfer recipient for the account above; cleared when the account changes.
+  payoutRecipientCode String?
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
 
@@ -674,23 +676,44 @@ model LedgerEntry {
   @@index([merchantId, status])
 }
 
+/// SCHEDULED: prepared, waiting for an admin to approve. PROCESSING: sent to
+/// Paystack. PAID / FAILED: Paystack's final answer. CANCELLED: held back by an admin.
 enum PayoutStatus {
   SCHEDULED
   PROCESSING
   PAID
   FAILED
+  CANCELLED
 }
 
+/// One transfer of a store's payable balance (weekly, admin-approved, sent by Paystack Transfers).
 model Payout {
-  id           String        @id @default(uuid()) @db.Uuid
-  ref          String        @unique
-  merchantId   String        @db.Uuid
-  amountKobo   BigInt
-  status       PayoutStatus  @default(SCHEDULED)
-  scheduledFor DateTime
-  paidAt       DateTime?
-  merchant     Merchant      @relation(fields: [merchantId], references: [id])
-  entries      LedgerEntry[]
+  id            String        @id @default(uuid()) @db.Uuid
+  ref           String        @unique
+  merchantId    String        @db.Uuid
+  amountKobo    BigInt
+  status        PayoutStatus  @default(SCHEDULED)
+  /// The payout run (week) it belongs to.
+  scheduledFor  DateTime
+  createdAt     DateTime      @default(now())
+  /// The bank account it goes to, as verified when it was prepared.
+  bankName      String
+  accountNumber String
+  accountName   String
+  approvedAt    DateTime?
+  approvedById  String?       @db.Uuid
+  sentAt        DateTime?
+  /// Paystack's transfer code, once sent.
+  transferCode  String?
+  paidAt        DateTime?
+  failedAt      DateTime?
+  /// Why it failed or was held back.
+  note          String?
+  merchant      Merchant      @relation(fields: [merchantId], references: [id])
+  entries       LedgerEntry[]
+
+  @@index([status, scheduledFor])
+  @@index([merchantId, createdAt])
 }
 
 /// Commission rate with effective dates; snapshotted onto each order item (PRD §11.4).

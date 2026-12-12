@@ -55,7 +55,7 @@ export function MerchantFinance() {
     ready: naira(res.data?.balances.readyKobo ?? 0)
   };
   const summary = summarise(ledger, now - days * 86_400_000, now);
-  const next = payouts.find((p) => p.status === 'scheduled');
+  const next = payouts.find((p) => p.status === 'scheduled' || p.status === 'sending');
 
   const shown = ledger.filter((e) => {
     const t = new Date(e.at).getTime();
@@ -89,17 +89,17 @@ export function MerchantFinance() {
               icon={<HourglassIcon className="h-4 w-4" aria-hidden="true" />}
               label="Not yet payable"
               amount={bal.pending}
-              note="Orders still in progress or in their return window. These can still change if an order is cancelled or returned." />
+              note="Orders in progress, or delivered less than 3 days ago. Money becomes payable 3 days after delivery, and can still change if an order is cancelled." />
 
             <BalanceTile
               icon={<CalendarClockIcon className="h-4 w-4" aria-hidden="true" />}
-              label="Scheduled for next payout"
+              label="Payable"
               amount={bal.ready}
               highlight
               note={
               next ?
-              `To ${settlementAccount(res.data)} on ${longDate.format(new Date(next.date))}, once settlement is confirmed.` :
-              'Completed orders appear here before each payout.'
+              `A payout of ${formatNaira(next.amount)} ${next.status === 'sending' ? 'is on its way' : 'is waiting for WakaTrade’s approval'} to ${settlementAccount(res.data)}.` :
+              `Paid weekly: WakaTrade prepares payouts every Monday and sends them to ${settlementAccount(res.data)} once approved. Payouts start from ₦1,000.`
               } />
 
             <BalanceTile
@@ -331,7 +331,10 @@ function Payouts({ payouts }: {payouts: Payout[];}) {
               <td className="whitespace-nowrap px-4 py-3 text-neutral-700">{longDate.format(new Date(p.date))}</td>
               <td className="hidden whitespace-nowrap px-4 py-3 text-neutral-700 sm:table-cell">{p.account}</td>
               <td className="px-4 py-3">
-                {p.status === 'paid' ? <Pill label="Paid" tone="green" /> : <Pill label="Scheduled" tone="blue" />}
+                {p.status === 'paid' ? <Pill label="Paid" tone="green" /> :
+                p.status === 'sending' ? <Pill label="Sending" tone="amber" /> :
+                p.status === 'scheduled' ? <Pill label="Scheduled" tone="blue" /> :
+                <span title="Not sent this time; the money stays in your balance for the next payout."><Pill label="Not sent" tone="neutral" /></span>}
               </td>
               <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">{formatNaira(p.amount)}</td>
             </tr>

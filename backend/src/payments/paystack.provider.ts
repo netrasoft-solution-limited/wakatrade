@@ -10,6 +10,9 @@ import {
   type PaymentProvider,
   type VerifyResult,
   type WebhookEvent,
+  type TransferInput,
+  type TransferResult,
+  type TransferStatus,
 } from './provider';
 
 type PaystackEnvelope<T> = { status: boolean; message: string; data: T };
@@ -123,6 +126,50 @@ export class PaystackProvider implements PaymentProvider {
     return { accountName: data.account_name };
   }
 
+  async createRecipient(input: {
+    name: string;
+    accountNumber: string;
+    bankCode: string;
+  }) {
+    const d = await this.call<{ recipient_code: string }>(
+      '/transferrecipient',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          type: 'nuban',
+          name: input.name,
+          account_number: input.accountNumber,
+          bank_code: input.bankCode,
+          currency: 'NGN',
+        }),
+      },
+    );
+    return { recipientCode: d.recipient_code };
+  }
+
+  async transfer(input: TransferInput): Promise<TransferResult> {
+    const d = await this.call<PaystackTransfer>('/transfer', {
+      method: 'POST',
+      body: JSON.stringify({
+        source: 'balance',
+        amount: Number(input.amountKobo),
+        recipient: input.recipientCode,
+        reason: input.reason,
+        reference: input.reference,
+        currency: 'NGN',
+      }),
+    });
+    return transferResult(d);
+  }
+
+  async verifyTransfer(reference: string): Promise<TransferResult> {
+    return transferResult(
+      await this.call<PaystackTransfer>(
+        `/transfer/verify/${encodeURIComponent(reference)}`,
+      ),
+    );
+  }
+
   async refund(input: RefundInput): Promise<RefundResult> {
     const data = await this.call<PaystackRefund>('/refund', {
       method: 'POST',
@@ -168,6 +215,15 @@ export class PaystackProvider implements PaymentProvider {
         status?: string;
       };
     };
+    if (b.event?.startsWith('transfer.')) {
+      // transfer.success / failed / reversed. Only a prompt: the transfer's real
+      // state is always fetched from Paystack before anything changes.
+      return {
+        eventId: `${b.event}:${String(b.data?.reference ?? b.data?.id ?? 'none')}`,
+        type: 'transfer.update',
+        reference: b.data?.reference ?? null,
+      };
+    }
     if (b.event?.startsWith('refund.')) {
       // refund.pending / processing / processed / failed. The payload is only a
       // prompt: the refund's real state is always fetched from Paystack.
@@ -193,6 +249,35 @@ export class PaystackProvider implements PaymentProvider {
 }
 
 type PaystackRefund = { id: number | string; status: string; amount: number };
+type PaystackTransfer = {
+  status: string;
+  transfer_code?: string;
+  reason?: string;
+  failures?: unknown;
+};
+
+/** Paystack's many transfer states, reduced to what payouts act on. */
+export function transferResult(d: PaystackTransfer): TransferResult {
+  const s = d.status?.toLowerCase();
+  const status: TransferStatus =
+    s === 'success'
+      ? 'success'
+      : s === 'reversed'
+        ? 'reversed'
+        : s === 'otp'
+          ? 'otp'
+          : s === 'failed' ||
+              s === 'abandoned' ||
+              s === 'blocked' ||
+              s === 'rejected'
+            ? 'failed'
+            : 'pending'; // pending, processing, received, queued
+  return {
+    status,
+    transferCode: d.transfer_code ?? null,
+    reason: typeof d.reason === 'string' ? d.reason : undefined,
+  };
+}
 
 function refundResult(d: PaystackRefund): RefundResult {
   return {

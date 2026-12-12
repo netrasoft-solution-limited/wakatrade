@@ -61,7 +61,8 @@ export class MerchantFinanceController {
       }),
       this.prisma.ledgerEntry.groupBy({
         by: ['status'],
-        where: { merchantId: store.id },
+        // Payout entries record money leaving; the balances count what was earned.
+        where: { merchantId: store.id, type: { not: 'PAYOUT' } },
         _sum: { amountKobo: true },
       }),
       this.prisma.merchant.findUniqueOrThrow({

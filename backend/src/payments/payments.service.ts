@@ -16,6 +16,7 @@ import { NotificationsService } from '../messaging/notifications.service';
 import { OrderNotifier } from '../messaging/order-notifier.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './provider';
+import { PayoutsService } from './payouts.service';
 import { RefundsService } from './refunds.service';
 
 type Tx = Prisma.TransactionClient;
@@ -41,6 +42,7 @@ export class PaymentsService {
     private readonly refunds: RefundsService,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
     private readonly notifications: NotificationsService,
+    private readonly payouts: PayoutsService,
   ) {}
 
   get providerName() {
@@ -178,6 +180,8 @@ export class PaymentsService {
         outcome = await this.markFailed(event.reference);
       else if (event.reference && event.type === 'refund.update')
         outcome = await this.refunds.onProviderUpdate(event.reference);
+      else if (event.reference && event.type === 'transfer.update')
+        outcome = await this.payouts.onProviderUpdate(event.reference);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
       this.logger.error(`Webhook ${event.eventId} failed: ${error}`);

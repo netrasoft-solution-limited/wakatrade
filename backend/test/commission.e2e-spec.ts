@@ -255,6 +255,17 @@ describe('Commission settings', () => {
       .send({ note: 'Back to the normal rate' })
       .expect(200);
     expect((await rateOnNewOrder('a')).bps).toBe(1250);
+    // …and the seller's own view agrees once the store rate has ended.
+    const after = (
+      await api()
+        .get('/api/v1/merchant/commission')
+        .set('Authorization', shops.a.owner)
+        .expect(200)
+    ).body as { storeRate: boolean; categories: { ratePercent: number }[] };
+    expect(after.storeRate).toBe(false);
+    expect(after.categories).toContainEqual(
+      expect.objectContaining({ ratePercent: 12.5 }),
+    );
     expect(
       await prisma.auditLog.count({
         where: {

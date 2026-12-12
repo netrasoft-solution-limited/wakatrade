@@ -289,12 +289,17 @@ export class MerchantCommissionController {
     const store = await storeFor(this.prisma, user, q.store);
     const now = new Date();
     const rules = await this.prisma.commissionRule.findMany({
+      // Both conditions use OR, so they must sit side by side under AND.
       where: {
-        ...active(now),
-        OR: [
-          { merchantId: store.id },
-          { merchantId: null, categoryId: { not: null } },
-          { merchantId: null, categoryId: null },
+        AND: [
+          active(now),
+          {
+            OR: [
+              { merchantId: store.id },
+              { merchantId: null, categoryId: { not: null } },
+              { merchantId: null, categoryId: null },
+            ],
+          },
         ],
       },
       orderBy: { effectiveFrom: 'desc' },

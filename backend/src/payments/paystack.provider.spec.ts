@@ -157,7 +157,7 @@ describe('PaystackProvider', () => {
       reference: 'WTP-1',
     });
     expect(
-      p.parseWebhook({ event: 'transfer.success', data: { id: 7 } }).type,
+      p.parseWebhook({ event: 'subscription.create', data: { id: 7 } }).type,
     ).toBe('other');
   });
 
@@ -258,6 +258,104 @@ describe('PaystackProvider', () => {
       eventId: 'refund.processed:RF-9',
       type: 'refund.update',
       reference: 'WTP-1',
+    });
+  });
+
+  describe('transfers (payouts)', () => {
+    const ok = (data: unknown) => ({
+      status: 200,
+      body: { status: true, message: 'ok', data },
+    });
+
+    it('creates a NUBAN recipient and sends from the balance in kobo with our reference', async () => {
+      const { fn, calls } = fakeFetch([
+        ok({ recipient_code: 'RCP_abc' }),
+        ok({ status: 'pending', transfer_code: 'TRF_xyz' }),
+      ]);
+      const p = new PaystackProvider(KEY, 'https://api.paystack.co', fn);
+      expect(
+        await p.createRecipient({
+          name: 'ADA OBI',
+          accountNumber: '0123456789',
+          bankCode: '058',
+        }),
+      ).toEqual({ recipientCode: 'RCP_abc' });
+      expect(calls[0].url).toBe('https://api.paystack.co/transferrecipient');
+      expect(JSON.parse(calls[0].init.body as string)).toEqual({
+        type: 'nuban',
+        name: 'ADA OBI',
+        account_number: '0123456789',
+        bank_code: '058',
+        currency: 'NGN',
+      });
+      const r = await p.transfer({
+        reference: 'po-261214-k7q2m9ab',
+        amountKobo: 1_012_000n,
+        recipientCode: 'RCP_abc',
+        reason: 'WakaTrade payout PO-261214-K7Q2M9AB',
+      });
+      expect(r).toEqual({
+        status: 'pending',
+        transferCode: 'TRF_xyz',
+        reason: undefined,
+      });
+      expect(calls[1].url).toBe('https://api.paystack.co/transfer');
+      expect(JSON.parse(calls[1].init.body as string)).toEqual({
+        source: 'balance',
+        amount: 1_012_000,
+        recipient: 'RCP_abc',
+        reason: 'WakaTrade payout PO-261214-K7Q2M9AB',
+        reference: 'po-261214-k7q2m9ab',
+        currency: 'NGN',
+      });
+    });
+
+    it.each([
+      ['success', 'success'],
+      ['pending', 'pending'],
+      ['processing', 'pending'],
+      ['received', 'pending'],
+      ['otp', 'otp'],
+      ['failed', 'failed'],
+      ['abandoned', 'failed'],
+      ['reversed', 'reversed'],
+    ])('reads Paystack status %s as %s', async (paystack, ours) => {
+      const { fn, calls } = fakeFetch([
+        ok({ status: paystack, transfer_code: 'TRF_1' }),
+      ]);
+      const p = new PaystackProvider(KEY, 'https://api.paystack.co', fn);
+      expect((await p.verifyTransfer('po-261214-k7q2m9ab')).status).toBe(ours);
+      expect(calls[0].url).toBe(
+        'https://api.paystack.co/transfer/verify/po-261214-k7q2m9ab',
+      );
+    });
+
+    it('treats a refused transfer as refused (safe to retry) and turns transfer webhooks into prompts', async () => {
+      const { fn } = fakeFetch([
+        {
+          status: 400,
+          body: { status: false, message: 'Insufficient balance' },
+        },
+      ]);
+      const p = new PaystackProvider(KEY, 'https://api.paystack.co', fn);
+      await expect(
+        p.transfer({
+          reference: 'po-261214-k7q2m9ab',
+          amountKobo: 1n,
+          recipientCode: 'RCP_abc',
+          reason: 'x',
+        }),
+      ).rejects.toMatchObject({ rejected: true });
+      expect(
+        p.parseWebhook({
+          event: 'transfer.success',
+          data: { reference: 'po-261214-k7q2m9ab', id: 9 },
+        }),
+      ).toEqual({
+        eventId: 'transfer.success:po-261214-k7q2m9ab',
+        type: 'transfer.update',
+        reference: 'po-261214-k7q2m9ab',
+      });
     });
   });
 });
