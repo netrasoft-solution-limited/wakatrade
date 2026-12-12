@@ -27,6 +27,7 @@ import { AuthGuard, CurrentUser, Roles } from '../auth/guards';
 import type { AuthUser } from '../auth/session.service';
 import { AcceptanceDeadlineService } from './acceptance-deadline.service';
 import { MerchantFinanceController } from './finance.controller';
+import { MerchantCustomersController } from './customers.controller';
 import { MerchantOverviewController } from './overview.controller';
 import { FulfilmentService, TABS, type Tab } from './fulfilment.service';
 import { REJECT_REASONS, type RejectReason } from './transitions';
@@ -204,6 +205,7 @@ function checkRef(ref: string) {
     FulfilmentController,
     MerchantFinanceController,
     MerchantOverviewController,
+    MerchantCustomersController,
   ],
   providers: [FulfilmentService, AcceptanceDeadlineService],
   exports: [FulfilmentService, AcceptanceDeadlineService],

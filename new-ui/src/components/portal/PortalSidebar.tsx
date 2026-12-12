@@ -37,7 +37,7 @@ const merchantPrimary: NavItem[] = [
 { label: 'Store overview', icon: FactoryIcon, to: '/merchant/overview' },
 { label: 'Products', icon: PackageIcon, to: '/merchant/products' },
 { label: 'Orders', icon: ShoppingBagIcon, to: '/merchant/orders' },
-{ label: 'Customers', icon: UsersIcon },
+{ label: 'Customers', icon: UsersIcon, to: '/merchant/customers' },
 { label: 'Shipments', icon: TruckIcon },
 { label: 'Finance', icon: WalletIcon, to: '/merchant/finance' }];
 

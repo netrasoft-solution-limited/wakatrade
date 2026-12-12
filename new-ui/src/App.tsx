@@ -8,6 +8,8 @@ import { CustomerOrderPage } from './pages/CustomerOrderPage';
 import { MerchantFinance } from './pages/MerchantFinance';
 import { MerchantOrderDetail } from './pages/MerchantOrderDetail';
 import { MerchantOrders } from './pages/MerchantOrders';
+import { MerchantCustomerDetail } from './pages/MerchantCustomerDetail';
+import { MerchantCustomers } from './pages/MerchantCustomers';
 import { MerchantOverview } from './pages/MerchantOverview';
 import { MerchantSettings } from './pages/MerchantSettings';
 import { StaffInviteAccept } from './pages/StaffInviteAccept';
@@ -74,6 +76,8 @@ export function App() {
               <Route index element={<Navigate to="/merchant/overview" replace />} />
               <Route path="overview" element={<MerchantOverview />} />
               <Route path="settings" element={<MerchantSettings />} />
+              <Route path="customers" element={<MerchantCustomers />} />
+              <Route path="customers/:id" element={<MerchantCustomerDetail />} />
               <Route path="products" element={<MerchantProducts />} />
               <Route path="products/new" element={<MerchantProductEditor />} />
               <Route path="products/:id/edit" element={<MerchantProductEditor />} />
