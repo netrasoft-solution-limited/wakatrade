@@ -7,30 +7,25 @@ This puts the marketplace online for the team to try. Payments run in the Paysta
 | Website | **Vercel** (project root `new-ui/`) | None that matter here |
 | API | **Render** (`render.yaml`, root `backend/`) | Sleeps after ~15 min idle; the next visit takes about a minute to wake it |
 | Database | **Neon** Postgres | 0.5 GB |
-| Redis | **Upstash** | Request limits far above what testing uses |
+| Redis | **Render Key Value** (in `render.yaml`) | 25 MB, in memory; only short-lived data lives there |
 
-All four deploy from GitHub: `netrasoft-solution-limited/wakatrade`.
+Everything deploys from GitHub: `netrasoft-solution-limited/wakatrade`.
 
 ## 1. Neon (database)
 1. Create a project called `wakatrade`, region **Europe (Frankfurt)** to sit next to the Render API.
 2. Open **Connect** and copy the connection string. **Turn "Connection pooling" off**, because migrations need the direct connection. It looks like `postgresql://…@ep-….eu-central-1.aws.neon.tech/neondb?sslmode=require`.
 
-## 2. Upstash (Redis)
-1. Sign in at upstash.com with GitHub and create a **Redis** database, region **Frankfurt** (eu-central-1).
-2. Copy the URL that starts with `rediss://default:` (TLS).
-
-## 3. Render (API)
+## 2. Render (API and Redis)
 1. Click **New → Blueprint**, choose the `wakatrade` repository (give Render access to the `netrasoft-solution-limited` organisation if asked), and click Apply.
 2. Render asks for the values marked `sync: false`:
    - `DATABASE_URL`: the Neon string from step 1.
-   - `REDIS_URL`: the Upstash URL from step 2.
-   - `WEB_URL`, `PUBLIC_API_URL`, `CORS_ORIGINS`: your Vercel address from step 4, e.g. `https://wakatrade-staging.vercel.app`. All three are the same value. You can enter a guess now and correct it after step 4.
+   - `WEB_URL`, `PUBLIC_API_URL`, `CORS_ORIGINS`: your Vercel address from step 3, e.g. `https://wakatrade-staging.vercel.app`. All three are the same value. You can enter a guess now and correct it after step 3.
    - `ANTHROPIC_API_KEY`: leave empty for now; the assistant uses the menu bot.
-3. The first deploy builds, sets up the database tables, loads the sample marketplace (only when the database is empty), and starts.
+3. The Blueprint also creates the free Redis store and connects it. The first deploy builds, sets up the database tables, loads the sample marketplace (only when the database is empty), and starts.
 4. Note the service address, e.g. `https://wakatrade-api.onrender.com`. If Render gave it a different name, change the `/api` rewrite in `new-ui/vercel.json` to match and push.
 5. Check it: open `https://<your-api>.onrender.com/api/v1/health` and you should see `ok`.
 
-## 4. Vercel (website)
+## 3. Vercel (website)
 1. **Add New → Project** → import `wakatrade` from GitHub.
 2. Set **Root Directory** to `new-ui`. The framework (Vite) and build settings come from `new-ui/vercel.json`.
 3. Under **Environment Variables**, add `VITE_DEV_TOOLS` = `true` to show the test helpers.

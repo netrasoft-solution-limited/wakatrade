@@ -25,9 +25,12 @@ services:
       # Neon connection string (Dashboard → Connect), with ?sslmode=require
       - key: DATABASE_URL
         sync: false
-      # Upstash Redis URL, the rediss://default:…@….upstash.io:6379 form
+      # Render's own Key Value store below (Redis-compatible), reached privately.
       - key: REDIS_URL
-        sync: false
+        fromService:
+          type: keyvalue
+          name: wakatrade-redis
+          property: connectionString
       # Your Vercel site address, e.g. https://wakatrade-staging.vercel.app
       - key: WEB_URL
         sync: false
@@ -53,3 +56,12 @@ services:
       # Optional: an Anthropic key turns on the AI assistant; without it the menu bot answers.
       - key: ANTHROPIC_API_KEY
         sync: false
+
+  # Short-lived data only (sign-in attempts, rate limits, checkout summaries), so
+  # the free in-memory instance is enough; nothing is lost that matters on restart.
+  - type: keyvalue
+    name: wakatrade-redis
+    plan: free
+    region: frankfurt
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: [] # no public access; only Render services in this account
