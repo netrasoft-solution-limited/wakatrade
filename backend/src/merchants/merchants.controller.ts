@@ -166,6 +166,27 @@ export class AdminMerchantsController {
   ) {
     return this.applications.decide(admin, id, 'reject', body.reason);
   }
+
+  /** Hides an approved store's listings and stops new orders; owners are told why. */
+  @Post(':id/suspend')
+  @HttpCode(200)
+  suspend(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() body: RejectBody,
+    @CurrentUser() admin: AuthUser,
+  ) {
+    return this.applications.suspend(admin, id, body.reason.trim());
+  }
+
+  @Post(':id/reinstate')
+  @HttpCode(200)
+  reinstate(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @Body() body: RejectBody,
+    @CurrentUser() admin: AuthUser,
+  ) {
+    return this.applications.reinstate(admin, id, body.reason.trim());
+  }
 }
 
 @Module({

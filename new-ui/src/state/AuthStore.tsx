@@ -13,7 +13,7 @@ export type User = {
   phoneVerified: boolean;
   emailVerified: boolean;
   roles: Role[];
-  merchants: {id: string;slug: string;name: string;role: 'OWNER' | 'STAFF';status: MerchantStatus;}[];
+  merchants: {id: string;slug: string;name: string;role: 'OWNER' | 'STAFF';status: MerchantStatus;suspensionReason?: string | null;}[];
   /** How this session started. Seller Centre and admin need `password` (staff sign-in). */
   sessionMethod?: 'whatsapp_link' | 'sms_otp' | 'password';
 };

@@ -53,6 +53,7 @@ export class UsersService {
         name: m.merchant.name,
         role: m.role,
         status: m.merchant.status,
+        suspensionReason: m.merchant.suspensionReason,
       })),
     };
   }

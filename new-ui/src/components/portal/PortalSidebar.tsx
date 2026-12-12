@@ -23,6 +23,7 @@ import {
   StoreIcon,
   TagIcon,
   TruckIcon,
+  UserIcon,
   UsersIcon,
   WalletIcon,
   type LucideIcon } from
@@ -62,8 +63,9 @@ const adminPrimary: NavItem[] = [
 { label: 'Support', icon: LifeBuoyIcon, to: '/admin/support' },
 { label: 'WhatsApp chats', icon: MessageSquareIcon, to: '/admin/chats' },
 { label: 'Refunds', icon: RotateCcwIcon, to: '/admin/refunds' },
-{ label: 'Orders', icon: ShoppingBagIcon },
-{ label: 'Payments', icon: CreditCardIcon },
+{ label: 'Orders', icon: ShoppingBagIcon, to: '/admin/orders' },
+{ label: 'Payments', icon: CreditCardIcon, to: '/admin/payments' },
+{ label: 'Customers', icon: UserIcon, to: '/admin/customers' },
 { label: 'Disputes', icon: ScaleIcon }];
 
 
@@ -72,7 +74,7 @@ const adminSecondary: NavItem[] = [
 { label: 'Audit log', icon: ScrollTextIcon, to: '/admin/audit' }];
 
 /** What support agents see: the support pages only. */
-const supportOnly = new Set(['Support', 'WhatsApp chats']);
+const supportOnly = new Set(['Support', 'WhatsApp chats', 'Orders']);
 
 type PortalSidebarProps = {
   variant?: 'merchant' | 'admin';

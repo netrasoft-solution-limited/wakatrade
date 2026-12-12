@@ -244,6 +244,8 @@ export class MerchantApplications {
       slug: m.slug,
       name: m.name,
       status: m.status,
+      suspendedAt: m.suspendedAt,
+      suspensionReason: m.suspensionReason,
       sells: m.sells,
       city: m.city,
       state: m.state,
@@ -311,6 +313,95 @@ export class MerchantApplications {
     const view = await this.view(id);
     await this.notify(view, decision, note);
     return view;
+  }
+
+  /**
+   * Suspends an approved store: its listings leave the shop and it gets no new
+   * orders; orders already paid stay with it to fulfil. Owners are told why.
+   */
+  async suspend(admin: AuthUser, id: string, reason: string) {
+    return this.setSuspended(admin, id, true, reason);
+  }
+
+  async reinstate(admin: AuthUser, id: string, note: string) {
+    return this.setSuspended(admin, id, false, note);
+  }
+
+  private async setSuspended(
+    admin: AuthUser,
+    id: string,
+    suspend: boolean,
+    text: string,
+  ) {
+    const done = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.merchant.updateMany({
+        where: { id, status: suspend ? 'APPROVED' : 'SUSPENDED' },
+        data: suspend
+          ? {
+              status: 'SUSPENDED',
+              suspendedAt: new Date(),
+              suspensionReason: text,
+            }
+          : { status: 'APPROVED', suspendedAt: null, suspensionReason: null },
+      });
+      if (!count) return false;
+      await tx.auditLog.create({
+        data: {
+          actorId: admin.id,
+          actorRole: 'ADMIN',
+          action: suspend ? 'merchant.suspended' : 'merchant.reinstated',
+          targetType: 'Merchant',
+          targetId: id,
+          data: { note: text },
+        },
+      });
+      return true;
+    });
+    if (!done) {
+      const exists = await this.prisma.merchant.findUnique({ where: { id } });
+      if (!exists) throw new NotFoundException('Store not found');
+      throw new ConflictException({
+        code: 'WRONG_STATUS',
+        message: suspend
+          ? 'Only approved stores can be suspended.'
+          : 'This store isn’t suspended.',
+      });
+    }
+    const m = await this.view(id);
+    const web = this.config.get('WEB_URL', { infer: true });
+    await this.notifications.toStore(m.id, {
+      kind: suspend ? 'store_suspended' : 'store_reinstated',
+      title: suspend ? `${m.name} is suspended` : `${m.name} is selling again`,
+      body: suspend
+        ? `Reason: ${text}\n\nYour listings are hidden and you won’t get new orders. Please still fulfil orders already paid for. Contact WakaTrade support from Help to resolve this.`
+        : `Your listings are back in the shop.${text ? ` Note from WakaTrade: ${text}` : ''}`,
+      link: suspend ? '/merchant/help' : '/merchant/overview',
+    });
+    const message = suspend
+      ? `WakaTrade has suspended “${m.name}”.\n\nReason: ${text}\n\nYour listings are hidden and you won’t receive new orders until this is resolved. Please still fulfil any orders already paid for. Open Help in the Seller Centre to contact us:\n${web}/merchant/help`
+      : `“${m.name}” is selling on WakaTrade again. ✅ Your listings are back in the shop.${text ? `\n\nNote from our team: ${text}` : ''}`;
+    for (const member of m.team.filter((t) => t.role === 'OWNER')) {
+      if (member.email)
+        await this.email
+          .send({
+            to: member.email,
+            subject: suspend
+              ? 'Your WakaTrade store has been suspended'
+              : 'Your WakaTrade store is selling again',
+            kind: suspend ? 'merchant_suspended' : 'merchant_reinstated',
+            text: `Hi ${member.name.split(' ')[0]},\n\n${message}`,
+          })
+          .catch((e) =>
+            this.logger.warn(`Suspension email not sent: ${String(e)}`),
+          );
+      if (member.phone)
+        await this.messaging
+          .sendWhatsApp(member.phone, { kind: 'text', text: message })
+          .catch((e) =>
+            this.logger.warn(`Suspension WhatsApp not sent: ${String(e)}`),
+          );
+    }
+    return m;
   }
 
   /** Best effort: the decision is already saved. */

@@ -27,6 +27,8 @@ type Detail = {
   reviewedAt: string | null;
   reviewedBy: string | null;
   reviewNote: string | null;
+  suspendedAt: string | null;
+  suspensionReason: string | null;
   products: number;
   team: {name: string;role: string;phone: string | null;email: string | null;phoneVerified: boolean;emailVerified: boolean;}[];
 };
@@ -123,6 +125,10 @@ export function AdminMerchantReview() {
           }
           </div>
 
+          {(m.status === 'APPROVED' || m.status === 'SUSPENDED') &&
+        <SuspendPanel m={m} onChanged={(d) => res.set(d)} />
+        }
+
           {m.status === 'PENDING_VERIFICATION' &&
         <section className="h-fit rounded-2xl border border-line bg-white p-5">
               <h2 className="text-base font-semibold">Your decision</h2>
@@ -175,6 +181,40 @@ export function AdminMerchantReview() {
         </div>
       }
     </AdminShell>);
+
+}
+
+/** Suspend an approved store, or reinstate a suspended one. Owners are told; audited. */
+function SuspendPanel({ m, onChanged }: {m: Detail;onChanged: (d: Detail) => void;}) {
+  const suspended = m.status === 'SUSPENDED';
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const submit = () => {
+    if (!suspended && !window.confirm(`Suspend ${m.name}? Its listings leave the shop straight away and the owners are told.`)) return;
+    setBusy(true);
+    setError('');
+    api<Detail>(`/admin/merchants/${m.id}/${suspended ? 'reinstate' : 'suspend'}`, { body: { reason: text.trim() } }).
+    then((d) => {onChanged(d);setText('');}).
+    catch((e: unknown) => setError(errorMessage(e))).
+    finally(() => setBusy(false));
+  };
+  return (
+    <section className="h-fit rounded-2xl border border-line bg-white p-5" aria-labelledby="suspend-heading">
+      <h2 id="suspend-heading" className="text-base font-semibold">{suspended ? 'Store suspended' : 'Suspend store'}</h2>
+      {suspended ?
+      <p className="mt-2 text-sm text-neutral-700">Since {when(m.suspendedAt)}: {m.suspensionReason}</p> :
+      <p className="mt-2 text-sm text-neutral-600">Hides all its listings and stops new orders. Orders already paid stay with the store to fulfil. The owners are told why by email, WhatsApp and in the Seller Centre.</p>
+      }
+      <form className="mt-3" onSubmit={(e) => {e.preventDefault();submit();}}>
+        <label htmlFor="suspend-text" className="text-xs font-medium">{suspended ? 'Note to the owners (why it’s reinstated)' : 'Reason (shown to the owners)'}</label>
+        <textarea id="suspend-text" required minLength={5} maxLength={300} rows={3} value={text} onChange={(e) => setText(e.target.value)} className="mt-1 w-full rounded-lg border border-line px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20" />
+        <button type="submit" disabled={busy || text.trim().length < 5} className={`mt-2 h-10 w-full rounded-lg text-sm font-medium text-white disabled:opacity-50 ${suspended ? 'bg-brand-dark hover:bg-brand' : 'bg-red-700 hover:bg-red-800'}`}>
+          {busy ? 'Saving…' : suspended ? 'Reinstate store' : 'Suspend store'}
+        </button>
+      </form>
+      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
+    </section>);
 
 }
 

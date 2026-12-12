@@ -25,6 +25,7 @@ export type MerchantRow = {
 const TABS: {status: MerchantStatus;label: string;}[] = [
 { status: 'PENDING_VERIFICATION', label: 'To review' },
 { status: 'APPROVED', label: 'Approved' },
+{ status: 'SUSPENDED', label: 'Suspended' },
 { status: 'REJECTED', label: 'Rejected' }];
 
 

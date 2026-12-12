@@ -42,7 +42,7 @@ export type PlaceOrderInput = {
   promoCode?: string;
 };
 
-const orderInclude = {
+export const orderInclude = {
   merchantOrders: {
     orderBy: { ref: 'asc' },
     include: {

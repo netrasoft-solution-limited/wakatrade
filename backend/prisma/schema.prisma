@@ -26,6 +26,9 @@ model User {
   phone           String?   @unique
   email           String?   @unique
   passwordHash    String?
+  /// Set when WakaTrade blocks the account: signed out and can't sign in or order.
+  blockedAt       DateTime?
+  blockedReason   String?
   phoneVerifiedAt DateTime?
   /// Set when the user proved they receive mail at `email` (a code we sent).
   emailVerifiedAt DateTime?
@@ -94,6 +97,10 @@ model Merchant {
   reviewedById        String?        @db.Uuid
   /// Shown to the merchant: why the application was rejected, or a note on approval.
   reviewNote          String?
+  /// Set while WakaTrade has suspended the store (status SUSPENDED): no new sales.
+  suspendedAt         DateTime?
+  /// Shown to the store's team.
+  suspensionReason    String?
   /// Shown on the store page.
   description         String?
   // Where payouts go (PRD §11.3). The name comes from the bank (Paystack resolve), not the merchant.

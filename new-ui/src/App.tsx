@@ -22,6 +22,9 @@ import { AdminSupport, AdminSupportCase } from './pages/admin/AdminSupport';
 import { AdminTeam } from './pages/admin/AdminTeam';
 import { AdminChat, AdminChats } from './pages/admin/AdminChats';
 import { AdminRefunds } from './pages/admin/AdminRefunds';
+import { AdminOrder, AdminOrders } from './pages/admin/AdminOrders';
+import { AdminPayments } from './pages/admin/AdminPayments';
+import { AdminCustomer, AdminCustomers } from './pages/admin/AdminCustomers';
 import { MerchantSettings } from './pages/MerchantSettings';
 import { MerchantShipments } from './pages/MerchantShipments';
 import { StaffInviteAccept } from './pages/StaffInviteAccept';
@@ -123,8 +126,13 @@ export function App() {
               <Route path="support/:ref" element={<AdminSupportCase />} />
               <Route path="chats" element={<AdminChats />} />
               <Route path="chats/:id" element={<AdminChat />} />
+              <Route path="orders" element={<AdminOrders />} />
+              <Route path="orders/:ref" element={<AdminOrder />} />
               <Route element={<AdminOnly />}>
                 <Route path="refunds" element={<AdminRefunds />} />
+                <Route path="payments" element={<AdminPayments />} />
+                <Route path="customers" element={<AdminCustomers />} />
+                <Route path="customers/:id" element={<AdminCustomer />} />
                 <Route index element={<Navigate to="/admin/moderation" replace />} />
                 <Route path="moderation" element={<AdminModeration />} />
                 <Route path="moderation/:id" element={<AdminReview />} />

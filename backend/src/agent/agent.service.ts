@@ -65,6 +65,7 @@ export class AgentService {
 
   /** A customer's text (or a description of media we can't read). */
   async handleText(phone: string, text: string, displayName?: string) {
+    if (await this.blocked(phone)) return;
     await this.withLock(phone, async () => {
       // Replying to a store (after tapping Reply): this message goes to the store.
       const relayed = await this.storeMessages
@@ -97,6 +98,7 @@ export class AgentService {
     buttonId: string,
     displayName?: string,
   ): Promise<boolean> {
+    if (await this.blocked(phone)) return true;
     if (buttonId.startsWith(REPLY_PREFIX)) {
       const r = await this.storeMessages.startRelay(
         phone,
@@ -251,6 +253,31 @@ export class AgentService {
         ? `${message.text.slice(0, WHATSAPP_TEXT_LIMIT - 1)}…`
         : message.text;
     await this.messaging.sendWhatsApp(phone, { ...message, text });
+  }
+
+  /**
+   * A number whose account WakaTrade has blocked gets no shopping, ordering or
+   * relaying: just a notice, at most once a day.
+   */
+  private async blocked(phone: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { phone },
+      select: { blockedAt: true },
+    });
+    if (!user?.blockedAt) return false;
+    const first = await this.redis.client.set(
+      `agent:blocked-notice:${phone}`,
+      '1',
+      'EX',
+      24 * 3600,
+      'NX',
+    );
+    if (first)
+      await this.send(phone, {
+        kind: 'text',
+        text: 'Your WakaTrade account has been restricted, so we can’t take orders on this number. If you think this is a mistake, email admin@netrasoft.co.',
+      });
+    return true;
   }
 
   private async allowed(phone: string) {

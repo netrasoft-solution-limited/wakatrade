@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Role } from '@prisma/client';
 import type { Request, Response } from 'express';
@@ -54,6 +54,12 @@ export class SessionService {
   }
 
   async create(userId: string, method: LoginMethod, req?: Request) {
+    // Every sign-in method ends here, so a blocked account can't get in by any of them.
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { blockedAt: true },
+    });
+    if (user?.blockedAt) throw blockedError();
     const roles = (
       await this.prisma.userRole.findMany({ where: { userId } })
     ).map((r) => r.role);
@@ -77,7 +83,12 @@ export class SessionService {
       where: { tokenHash: sha256(token) },
       include: { user: { include: { roles: true } } },
     });
-    if (!session || session.revokedAt || session.expiresAt <= new Date())
+    if (
+      !session ||
+      session.revokedAt ||
+      session.expiresAt <= new Date() ||
+      session.user.blockedAt
+    )
       return null;
     const { user } = session;
     return {
@@ -122,3 +133,11 @@ export class SessionService {
     res.clearCookie(SESSION_COOKIE, { path: '/' });
   }
 }
+
+/** Shown when a blocked account tries to sign in. */
+export const blockedError = () =>
+  new ForbiddenException({
+    code: 'ACCOUNT_BLOCKED',
+    message:
+      'This account has been restricted. Contact admin@netrasoft.co if you think this is a mistake.',
+  });

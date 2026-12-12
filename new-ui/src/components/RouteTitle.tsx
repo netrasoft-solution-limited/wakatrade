@@ -38,6 +38,9 @@ const TITLES: [RegExp, string][] = [
 [/^\/admin\/team/, 'Team · Admin'],
 [/^\/admin\/chats/, 'WhatsApp chats · Admin'],
 [/^\/admin\/refunds/, 'Refunds · Admin'],
+[/^\/admin\/orders/, 'Orders · Admin'],
+[/^\/admin\/payments/, 'Payments · Admin'],
+[/^\/admin\/customers/, 'Customers · Admin'],
 [/^\/admin\/audit/, 'Audit log · Admin']];
 
 
