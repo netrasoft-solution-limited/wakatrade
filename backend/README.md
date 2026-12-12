@@ -96,6 +96,9 @@ npm run test:e2e         # needs the seeded database
 | GET | `/merchant/customers` | `?q=&sort=recent|spend|orders&page=` — people who paid this store: orders and spend (rejected/cancelled excluded), first/last order, WhatsApp orders, summary (repeat rate, new in 30 days). Phone only after the store accepted one of their orders; never the street address |
 | GET | `/merchant/customers/:id` | One customer's history with this store (`history`), favourite products. 404 if they never paid this store |
 | GET | `/merchant/shipments` | `?tab=dispatch|transit|problems|pickup|delivered&q=` — paid, accepted sub-orders by delivery stage with counts, courier, tracking, days waiting, failed attempts, next actions (use the `/merchant/orders/:ref/*` endpoints); courier performance over 90 days |
+| GET | `/merchant/notifications` | `?unread=true&before=` — this person's notifications for the store, newest first, with `unread` count and `nextBefore` for older pages. Created on new paid orders, acceptance reminders and timeouts, low stock after a sale (once a day per item), listing decisions, store approval, payout changes and new team members (the last two owners only) |
+| GET | `/merchant/notifications/unread-count` | For the header bell |
+| POST | `/merchant/notifications/:id/read`, `/merchant/notifications/read-all` | Own notifications only |
 | GET | `/merchant/settings` | Store profile, delivery rates and pickup, team and pending invites, payout account (masked). Any team member |
 | PUT | `/merchant/settings/profile`, `/delivery` | Owners only (403 `OWNER_ONLY`). Delivery replaces all rates (≤ ₦50,000 each, no duplicate states; delivery or pickup required). Audited |
 | POST | `/merchant/settings/team/invites` | Owners. `{ name, email }` — emails a 7-day link; `DELETE …/invites/:id` withdraws; `DELETE …/members/:userId` removes staff and signs them out. Audited |

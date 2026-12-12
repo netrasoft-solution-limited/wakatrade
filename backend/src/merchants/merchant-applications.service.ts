@@ -13,6 +13,7 @@ import { hashPassword } from '../common/crypto';
 import type { Env } from '../config/env';
 import { EmailService } from '../messaging/email.service';
 import { MessagingService } from '../messaging/messaging.service';
+import { NotificationsService } from '../messaging/notifications.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 export type ApplicationInput = {
@@ -58,6 +59,7 @@ export class MerchantApplications {
     private readonly email: EmailService,
     private readonly messaging: MessagingService,
     private readonly config: ConfigService<Env, true>,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async apply(user: AuthUser, input: ApplicationInput) {
@@ -317,6 +319,18 @@ export class MerchantApplications {
     decision: 'approve' | 'reject',
     note?: string,
   ) {
+    await this.notifications.toStore(m.id, {
+      kind: decision === 'approve' ? 'store_approved' : 'store_rejected',
+      title:
+        decision === 'approve'
+          ? `${m.name} is approved — you can start selling`
+          : `${m.name} wasn’t approved yet`,
+      body:
+        decision === 'approve'
+          ? `Submit your listings for review to go live.${note ? ` Note from WakaTrade: ${note}` : ''}`
+          : `Reason: ${note}`,
+      link: decision === 'approve' ? '/merchant/products' : '/sell',
+    });
     const web = this.config.get('WEB_URL', { infer: true });
     const text =
       decision === 'approve'

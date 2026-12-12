@@ -112,6 +112,11 @@ export class AcceptanceDeadlineService
       await this.notify.merchant(
         mo.merchantId,
         `Reminder: order ${mo.ref} (${naira(total)}) is waiting for you. Accept or reject it within ${minutes} minutes, or it will be cancelled and refunded automatically.`,
+        {
+          kind: 'order_reminder',
+          title: `Accept ${mo.ref} within ${minutes} min`,
+          link: `/merchant/orders/${mo.ref}`,
+        },
       );
       sent.push(mo.ref);
     }

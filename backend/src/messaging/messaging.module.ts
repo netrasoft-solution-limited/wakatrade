@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { EmailService } from './email.service';
 import { MessagingService } from './messaging.service';
+import { NotificationsService } from './notifications.service';
 import { OrderNotifier } from './order-notifier.service';
 
 /**
@@ -42,7 +43,17 @@ export class EmailDevController {
 @Module({
   controllers:
     process.env.NODE_ENV === 'production' ? [] : [EmailDevController],
-  providers: [MessagingService, OrderNotifier, EmailService],
-  exports: [MessagingService, OrderNotifier, EmailService],
+  providers: [
+    MessagingService,
+    OrderNotifier,
+    EmailService,
+    NotificationsService,
+  ],
+  exports: [
+    MessagingService,
+    OrderNotifier,
+    EmailService,
+    NotificationsService,
+  ],
 })
 export class MessagingModule {}

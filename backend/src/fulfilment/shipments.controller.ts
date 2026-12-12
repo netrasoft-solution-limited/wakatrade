@@ -248,7 +248,8 @@ function courierStats(rows: ShipmentRow[]) {
     string,
     { shipments: number; delivered: number; failed: number; hours: number[] }
   >();
-  const names = new Map<string, string>(); // first spelling seen, for display
+  // Every spelling seen per courier, to show the one used most often.
+  const spellings = new Map<string, Map<string, number>>();
   for (const s of rows) {
     // "GIG Logistics" and "gig logistics" are the same courier.
     const name = (s.dispatchCourier ?? '').trim();
@@ -271,11 +272,19 @@ function courierStats(rows: ShipmentRow[]) {
         c.hours.push((s.deliveredAt.getTime() - sent.getTime()) / 3_600_000);
     }
     by.set(key, c);
-    if (!names.has(key)) names.set(key, name);
+    const seen = spellings.get(key) ?? new Map<string, number>();
+    seen.set(name, (seen.get(name) ?? 0) + 1);
+    spellings.set(key, seen);
   }
   return [...by.entries()]
     .map(([key, c]) => ({
-      courier: names.get(key) ?? key,
+      // Most used spelling; on a tie the properly capitalised one, then alphabetical, so it never flips.
+      courier: [...(spellings.get(key) ?? new Map([[key, 1]])).entries()].sort(
+        (a, b) =>
+          b[1] - a[1] ||
+          capitals(b[0]) - capitals(a[0]) ||
+          a[0].localeCompare(b[0]),
+      )[0][0],
       shipments: c.shipments,
       delivered: c.delivered,
       deliveredRate: c.shipments
@@ -288,3 +297,6 @@ function courierStats(rows: ShipmentRow[]) {
     }))
     .sort((a, b) => b.shipments - a.shipments);
 }
+
+/** "GIG Logistics" beats "gig logistics" when both are used equally. */
+const capitals = (s: string) => (s.match(/[A-Z]/g) ?? []).length;

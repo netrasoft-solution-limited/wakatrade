@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import { NotificationBell } from './NotificationBell';
 import { BellIcon, GlobeIcon, ChevronDownIcon, ChevronRightIcon, MailIcon, PackageIcon, SearchIcon, ShoppingBagIcon, type LucideIcon } from 'lucide-react';
 
 export type Crumb = {label: string;to?: string;icon?: LucideIcon;};
@@ -23,9 +24,10 @@ export function PortalHeader({
   searchPlaceholder = 'Search Products...',
   crumbs = [{ label: 'Products', icon: PackageIcon }],
   cartCount,
-  root = { label: 'WakaTrade Seller Centre', to: '/merchant/products' }
+  root = { label: 'WakaTrade Seller Centre', to: '/merchant/overview' }
 }: PortalHeaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const inSellerCentre = useLocation().pathname.startsWith('/merchant');
   const hasSearch = onQueryChange !== undefined;
 
   useEffect(() => {
@@ -95,9 +97,13 @@ export function PortalHeader({
           EN
           <ChevronDownIcon className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
         </button>
-        <HeaderIconButton label="Notifications" dot>
-          <BellIcon className="h-4 w-4" />
-        </HeaderIconButton>
+        {/* Live notifications in Seller Centre; the admin portal has none yet (no fake dot). */}
+        {inSellerCentre ?
+        <NotificationBell /> :
+        <HeaderIconButton label="Notifications">
+            <BellIcon className="h-4 w-4" />
+          </HeaderIconButton>
+        }
         <HeaderIconButton label="Messages">
           <MailIcon className="h-4 w-4" />
         </HeaderIconButton>

@@ -25,6 +25,7 @@ import { RateLimiter } from '../common/rate-limit';
 import type { Env } from '../config/env';
 import { EmailService } from '../messaging/email.service';
 import { MessagingService } from '../messaging/messaging.service';
+import { NotificationsService } from '../messaging/notifications.service';
 import {
   PAYMENT_PROVIDER,
   ProviderError,
@@ -74,6 +75,7 @@ export class StoreSettingsService {
     private readonly sessions: SessionService,
     private readonly limiter: RateLimiter,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async get(user: AuthUser, slug?: string) {
@@ -458,6 +460,16 @@ export class StoreSettingsService {
     if (!claimed)
       throw new GoneException('This invitation was already used or withdrawn.');
 
+    await this.notifications.toStore(
+      inv.merchantId,
+      {
+        kind: 'team_joined',
+        title: `${inv.name} joined your team`,
+        body: `${inv.name} (${inv.email}) can now manage orders and listings.`,
+        link: '/merchant/settings?tab=team',
+      },
+      { ownersOnly: true },
+    );
     const owners = await this.ownerEmails(inv.merchantId);
     for (const to of owners)
       await this.email
@@ -557,6 +569,16 @@ export class StoreSettingsService {
       }),
     ]);
 
+    await this.notifications.toStore(
+      store.id,
+      {
+        kind: 'payout_changed',
+        title: `Payout account changed to ${r.bankName} ${mask(r.accountNumber)}`,
+        body: `Changed by ${user.name} to ${r.accountName}. If this wasn’t you, contact WakaTrade support immediately.`,
+        link: '/merchant/settings?tab=payouts',
+      },
+      { ownersOnly: true },
+    );
     // Bank-detail changes are a common fraud route: tell every owner, everywhere.
     const text = `The payout account for ${store.name} on WakaTrade was changed by ${user.name} to ${r.bankName} ${mask(r.accountNumber)} (${r.accountName}).\n\nIf you didn’t make this change, contact WakaTrade support immediately.`;
     const owners = await this.prisma.merchantMember.findMany({

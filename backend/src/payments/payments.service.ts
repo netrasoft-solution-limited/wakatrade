@@ -12,6 +12,7 @@ import type { Env } from '../config/env';
 import { randomToken } from '../common/crypto';
 import { kobo, naira } from '../common/money';
 import { RateLimiter } from '../common/rate-limit';
+import { NotificationsService } from '../messaging/notifications.service';
 import { OrderNotifier } from '../messaging/order-notifier.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './provider';
@@ -39,6 +40,7 @@ export class PaymentsService {
     private readonly limiter: RateLimiter,
     private readonly refunds: RefundsService,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
+    private readonly notifications: NotificationsService,
   ) {}
 
   get providerName() {
@@ -477,6 +479,36 @@ export class PaymentsService {
     });
   }
 
+  /** After a sale: tell the store about items now at or below their low-stock level (once a day each). */
+  private async lowStockAlerts(merchantId: string, variantIds: string[]) {
+    const low = await this.prisma.variant.findMany({
+      where: {
+        id: { in: variantIds },
+        archivedAt: null,
+        product: { status: 'PUBLISHED' },
+      },
+      include: {
+        product: { select: { id: true, name: true, lowStockAt: true } },
+      },
+    });
+    for (const v of low.filter((x) => x.stock <= x.product.lowStockAt)) {
+      const label = `${v.product.name}${v.name && v.name !== 'Default' ? ` (${v.name})` : ''}`;
+      await this.notifications.toStore(
+        merchantId,
+        {
+          kind: 'low_stock',
+          title: v.stock === 0 ? `Sold out: ${label}` : `Running low: ${label}`,
+          body:
+            v.stock === 0
+              ? `${label} has sold out. Restock it so customers can keep buying.`
+              : `Only ${v.stock} left of ${label}. Restock soon to avoid missing sales.`,
+          link: `/merchant/products/${v.product.id}/edit`,
+        },
+        { dedupeHours: 24 },
+      );
+    }
+  }
+
   /** New-order alerts to each store, and a receipt to the customer (PRD §8.4, §15). */
   private async notifyPaid(orderId: string) {
     const order = await this.prisma.order.findUnique({
@@ -485,7 +517,9 @@ export class PaymentsService {
         merchantOrders: {
           include: {
             merchant: true,
-            items: { select: { qty: true, unitPriceKobo: true } },
+            items: {
+              select: { qty: true, unitPriceKobo: true, variantId: true },
+            },
           },
         },
       },
@@ -501,6 +535,15 @@ export class PaymentsService {
       await this.notify.merchant(
         mo.merchantId,
         `New paid order ${mo.ref}: ${units} ${units === 1 ? 'item' : 'items'}, ${naira(total)} (${mo.method === 'PICKUP' ? 'pickup' : `delivery to ${order.addressArea}, ${order.addressState}`}). Accept or reject it in Seller Centre within ${hours} ${hours === 1 ? 'hour' : 'hours'}.`,
+        {
+          kind: 'order_new',
+          title: `New order ${mo.ref} · ${naira(total)}`,
+          link: `/merchant/orders/${mo.ref}`,
+        },
+      );
+      await this.lowStockAlerts(
+        mo.merchantId,
+        mo.items.map((i) => i.variantId),
       );
     }
     const sellers = order.merchantOrders.map((m) => m.merchant.name).join(', ');

@@ -222,6 +222,14 @@ export class ModerationService {
       outcome.kind === 'edit'
         ? `Your changes to “${outcome.p.name}” were approved and are now live.`
         : `“${outcome.p.name}” was approved and is now live on WakaTrade.`,
+      {
+        kind: 'listing_approved',
+        title:
+          outcome.kind === 'edit'
+            ? `Changes to “${outcome.p.name}” are live`
+            : `“${outcome.p.name}” is live`,
+        link: `/merchant/products/${outcome.p.id}/edit`,
+      },
     );
     return this.detail(id);
   }
@@ -273,6 +281,14 @@ export class ModerationService {
       outcome.kind === 'edit'
         ? `Your changes to “${outcome.p.name}” weren’t approved: ${note} The live listing is unchanged. Fix it in Seller Centre and save again.`
         : `“${outcome.p.name}” wasn’t approved: ${note} Fix it in Seller Centre and resubmit.`,
+      {
+        kind: 'listing_rejected',
+        title:
+          outcome.kind === 'edit'
+            ? `Changes to “${outcome.p.name}” weren’t approved`
+            : `“${outcome.p.name}” wasn’t approved`,
+        link: `/merchant/products/${outcome.p.id}/edit`,
+      },
     );
     return this.detail(id);
   }
@@ -306,6 +322,11 @@ export class ModerationService {
     await this.notify.merchant(
       p.merchantId,
       `“${p.name}” was taken off WakaTrade: ${note} Fix it in Seller Centre and resubmit.`,
+      {
+        kind: 'listing_removed',
+        title: `“${p.name}” was taken down`,
+        link: `/merchant/products/${p.id}/edit`,
+      },
     );
     return this.detail(id);
   }

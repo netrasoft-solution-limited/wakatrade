@@ -523,6 +523,11 @@ export class FulfilmentService {
           this.notify.merchant(
             mo.merchantId,
             `Order ${mo.ref} was cancelled because it wasn’t accepted in time. The customer is being refunded. Missed orders count towards your store’s performance.`,
+            {
+              kind: 'order_cancelled',
+              title: `${mo.ref} cancelled: not accepted in time`,
+              link: `/merchant/orders/${mo.ref}`,
+            },
           ),
       );
       return mo.ref;

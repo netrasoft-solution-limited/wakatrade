@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { MessagingService } from './messaging.service';
+import {
+  NotificationsService,
+  type InAppNotice,
+} from './notifications.service';
 
 /**
  * Order updates to customers and merchants over WhatsApp (PRD §15). Always best
@@ -14,6 +18,7 @@ export class OrderNotifier {
   constructor(
     private readonly prisma: PrismaService,
     private readonly messaging: MessagingService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Sends only if the customer opted in to WhatsApp updates at checkout. */
@@ -35,8 +40,16 @@ export class OrderNotifier {
     }
   }
 
-  /** Every team member of the store with a phone number on file. */
-  async merchant(merchantId: string, text: string) {
+  /**
+   * Every team member of the store with a phone number on file, by WhatsApp;
+   * with `inApp`, also a Seller Centre notification for every team member.
+   */
+  async merchant(merchantId: string, text: string, inApp?: InAppNotice) {
+    if (inApp)
+      await this.notifications.toStore(merchantId, {
+        ...inApp,
+        body: inApp.body ?? text,
+      });
     try {
       const members = await this.prisma.merchantMember.findMany({
         where: { merchantId, user: { phone: { not: null } } },

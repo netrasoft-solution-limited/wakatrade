@@ -29,6 +29,7 @@ import type { AuthUser } from '../auth/session.service';
 import { NIGERIAN_STATES } from '../common/nigeria';
 import { PaymentsModule } from '../payments/payments.controller';
 import { MerchantApplications } from './merchant-applications.service';
+import { MerchantNotificationsController } from './notifications.controller';
 import {
   StaffInvitesController,
   StoreSettingsController,
@@ -174,6 +175,7 @@ export class AdminMerchantsController {
     AdminMerchantsController,
     StoreSettingsController,
     StaffInvitesController,
+    MerchantNotificationsController,
   ],
   providers: [MerchantApplications, StoreSettingsService],
 })

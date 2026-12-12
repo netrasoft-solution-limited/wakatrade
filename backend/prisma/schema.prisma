@@ -40,6 +40,7 @@ model User {
   decidedReviews ProductRevision[] @relation("RevisionDecider")
   sessions       Session[]
   conversations  AgentConversation[]
+  notifications  Notification[]
   handovers      SupportHandover[]   @relation("HandoverCustomer")
   handled        SupportHandover[]   @relation("HandoverResolver")
 }
@@ -102,6 +103,7 @@ model Merchant {
 
   members         MerchantMember[]
   invites         StaffInvite[]
+  notifications   Notification[]
   deliveryRates   DeliveryRate[]
   products        Product[]
   variants        Variant[]
@@ -799,4 +801,26 @@ model SupportHandover {
 
   @@index([status, createdAt])
   @@index([phone])
+}
+
+/// Seller Centre notifications, one row per team member so each person has
+/// their own read state. Created when something happens (best effort).
+model Notification {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  merchantId String    @db.Uuid
+  /// order_new | order_reminder | order_cancelled | listing_approved | listing_rejected |
+  /// listing_removed | low_stock | store_approved | store_rejected | payout_changed | team_joined
+  kind       String
+  title      String
+  body       String
+  /// Seller Centre path to open, e.g. /merchant/orders/WT-261212-ABCD-A
+  link       String?
+  createdAt  DateTime  @default(now())
+  readAt     DateTime?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  merchant   Merchant  @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+
+  @@index([userId, merchantId, createdAt])
+  @@index([userId, merchantId, readAt])
 }
