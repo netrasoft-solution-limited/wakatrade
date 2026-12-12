@@ -19,6 +19,7 @@ import { CartModule } from '../cart/cart.controller';
 import { CatalogueModule } from '../catalogue/catalogue.controller';
 import { CheckoutModule } from '../checkout/checkout.controller';
 import type { Env } from '../config/env';
+import { MessagesModule } from '../messages/messages.module';
 import { PaymentsModule } from '../payments/payments.controller';
 import { AgentService } from './agent.service';
 import { CheckoutConfirmation } from './checkout-confirmation.service';
@@ -85,7 +86,13 @@ export class HandoversController {
 }
 
 @Module({
-  imports: [CatalogueModule, CartModule, CheckoutModule, PaymentsModule],
+  imports: [
+    CatalogueModule,
+    CartModule,
+    CheckoutModule,
+    PaymentsModule,
+    MessagesModule,
+  ],
   controllers: [HandoversController],
   providers: [
     {

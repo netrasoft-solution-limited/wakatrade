@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { AlertCircleIcon, BadgeCheckIcon, CheckCircle2Icon, ClockIcon, Loader2Icon, MessageCircleIcon, ShieldCheckIcon } from 'lucide-react';
 import { isPaid, paymentMethods, type ApiOrder, type DeliveryStatus, type FulfilmentStatus, type Refund } from '../data/customerOrders';
 import { CustomerSignIn } from '../components/storefront/CustomerSignIn';
+import { SellerMessages } from '../components/storefront/SellerMessages';
 import { StoreLayout } from '../components/storefront/StoreLayout';
 import { formatNaira, formatPhone } from '../lib/format';
 import { formatDateTime, formatRemaining, useNow } from '../hooks/useNow';
@@ -113,6 +114,8 @@ function OrderView({ order: o, reload }: {order: ApiOrder;reload: () => Promise<
         <SubOrderCard key={so.ref} sub={so} paid={paid} />
         )}
       </div>
+
+      {paid && <SellerMessages orderRef={o.ref} />}
 
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
         <section className="rounded border border-neutral-200 p-5 text-sm">

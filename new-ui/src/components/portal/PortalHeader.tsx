@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { NotificationBell } from './NotificationBell';
+import { MessagesLink, NotificationBell } from './NotificationBell';
 import { BellIcon, GlobeIcon, ChevronDownIcon, ChevronRightIcon, MailIcon, PackageIcon, SearchIcon, ShoppingBagIcon, type LucideIcon } from 'lucide-react';
 
 export type Crumb = {label: string;to?: string;icon?: LucideIcon;};
@@ -104,9 +104,12 @@ export function PortalHeader({
             <BellIcon className="h-4 w-4" />
           </HeaderIconButton>
         }
+        {inSellerCentre ?
+        <MessagesLink /> :
         <HeaderIconButton label="Messages">
-          <MailIcon className="h-4 w-4" />
-        </HeaderIconButton>
+            <MailIcon className="h-4 w-4" />
+          </HeaderIconButton>
+        }
         {cartCount !== undefined &&
         <HeaderIconButton label={`Cart, ${cartCount} items`} count={cartCount}>
             <ShoppingBagIcon className="h-4 w-4" />

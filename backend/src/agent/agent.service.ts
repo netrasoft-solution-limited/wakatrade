@@ -19,6 +19,10 @@ import {
 } from './checkout-confirmation.service';
 import { ClaudeBrain } from './claude-brain';
 import { HandoverService } from './handover.service';
+import {
+  REPLY_PREFIX,
+  StoreMessagesService,
+} from '../messages/store-messages.service';
 import { MenuBrain } from './menu-brain';
 import type { Shopper } from './shopping-tools';
 
@@ -56,11 +60,31 @@ export class AgentService {
     private readonly menu: MenuBrain,
     private readonly confirmation: CheckoutConfirmation,
     private readonly handovers: HandoverService,
+    private readonly storeMessages: StoreMessagesService,
   ) {}
 
   /** A customer's text (or a description of media we can't read). */
   async handleText(phone: string, text: string, displayName?: string) {
     await this.withLock(phone, async () => {
+      // Replying to a store (after tapping Reply): this message goes to the store.
+      const relayed = await this.storeMessages
+        .takeRelay(phone, text)
+        .catch((e: unknown) => {
+          this.logger.warn(`Store reply not relayed: ${String(e)}`);
+          return { failed: true as const };
+        });
+      if (relayed) {
+        await this.send(phone, {
+          kind: 'text',
+          text:
+            'failed' in relayed
+              ? 'Sorry, that message couldn’t be sent to the store. Please try again.'
+              : relayed.cancelled
+                ? `Okay, nothing was sent to ${relayed.store}.`
+                : `Sent to ${relayed.store} ✅ Their reply will come here.`,
+        });
+        return;
+      }
       if (await this.handovers.openFor(phone)) return; // a person owns this chat (PRD §7.5)
       if (!(await this.allowed(phone))) return;
       await this.respond(phone, text, displayName);
@@ -73,6 +97,19 @@ export class AgentService {
     buttonId: string,
     displayName?: string,
   ): Promise<boolean> {
+    if (buttonId.startsWith(REPLY_PREFIX)) {
+      const r = await this.storeMessages.startRelay(
+        phone,
+        buttonId.slice(REPLY_PREFIX.length),
+      );
+      await this.send(phone, {
+        kind: 'text',
+        text: r
+          ? `Type your message to *${r.store}* about order ${r.ref}. (Send *cancel* to stop.)`
+          : 'That conversation isn’t available any more.',
+      });
+      return true;
+    }
     if (
       buttonId.startsWith(CONFIRM_PREFIX) ||
       buttonId.startsWith(CANCEL_PREFIX)

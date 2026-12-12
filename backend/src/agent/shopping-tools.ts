@@ -15,6 +15,7 @@ import {
   clientMessage,
 } from './checkout-confirmation.service';
 import { HandoverService } from './handover.service';
+import { StoreMessagesService } from '../messages/store-messages.service';
 import { optionLabel, orderStatusText } from './wording';
 
 /** Who the assistant is acting for. Built by the server from the verified WhatsApp number. */
@@ -302,6 +303,31 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
     },
   },
   {
+    name: 'message_store',
+    description:
+      'Send the customer’s message to a store they bought from, about that order. Pass the customer’s own words, not a summary. The store replies on WhatsApp through WakaTrade; neither side sees the other’s number. If the order has several stores, say which store.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        order_ref: {
+          type: 'string',
+          description:
+            'e.g. WT-261108-K7Q2 (or WT-261108-K7Q2-A for one store)',
+        },
+        store: {
+          type: 'string',
+          description: 'Store name, when the order has several stores.',
+        },
+        message: {
+          type: 'string',
+          description: 'What the customer wants to say, in their words.',
+        },
+      },
+      required: ['order_ref', 'message'],
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'handover_to_human',
     description:
       'Pass the chat to a WakaTrade support person: complaints, returns, refunds, disputes, delivery problems, anything you cannot do with your tools, or when the customer asks for a person. After this you stop replying in this chat.',
@@ -347,6 +373,7 @@ export class ShoppingTools {
     private readonly payments: PaymentsService,
     private readonly confirmation: CheckoutConfirmation,
     private readonly handovers: HandoverService,
+    private readonly storeMessages: StoreMessagesService,
   ) {}
 
   private get web() {
@@ -395,6 +422,8 @@ export class ShoppingTools {
           return await this.resendLink(s, input);
         case 'handover_to_human':
           return await this.handover(s, input);
+        case 'message_store':
+          return await this.messageStore(s, input);
         default:
           throw new ToolError(`Unknown tool ${name}`);
       }
@@ -618,6 +647,42 @@ export class ShoppingTools {
       reply_hint: h.duringHours
         ? 'A support person will reply in this chat shortly.'
         : `Support is closed now; a person will reply ${h.nextOpenText}. The message is queued.`,
+    };
+  }
+
+  private async messageStore(s: Shopper, input: Input) {
+    const raw = str(input, 'order_ref', { max: 22 })!.toUpperCase();
+    const message = str(input, 'message', { max: 1000 })!;
+    let subRef = raw;
+    if (!/-[A-Z]$/.test(raw)) {
+      if (!ORDER_REF.test(raw))
+        throw new ToolError('Order references look like WT-261108-K7Q2');
+      const order = await this.checkout.orderForCustomer(s.userId, raw);
+      const wanted = str(input, 'store', {
+        max: 80,
+        optional: true,
+      })?.toLowerCase();
+      const matches = wanted
+        ? order.subOrders.filter((so) =>
+            so.store.name.toLowerCase().includes(wanted),
+          )
+        : order.subOrders;
+      if (matches.length !== 1)
+        throw new ToolError(
+          `Which store? This order has: ${order.subOrders.map((so) => so.store.name).join(', ')}`,
+        );
+      subRef = matches[0].ref;
+    }
+    const r = await this.storeMessages.customerSend(
+      s.userId,
+      subRef,
+      message,
+      'WHATSAPP',
+    );
+    return {
+      sent: true,
+      store: r.store,
+      note: 'Tell the customer it was sent and that the store’s reply will arrive in this chat with a Reply button.',
     };
   }
 

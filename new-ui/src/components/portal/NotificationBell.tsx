@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { BellIcon } from 'lucide-react';
+import { BellIcon, MailIcon } from 'lucide-react';
 import { kindOf, type AppNotification, type NotificationFeed } from '../../data/notifications';
 import { timeAgo, useNow } from '../../hooks/useNow';
 import { api } from '../../lib/api';
@@ -109,5 +109,32 @@ export function NotificationBell() {
         </div>
       }
     </div>);
+
+}
+
+/** Header envelope: opens Messages, with the number of unread customer messages. */
+export function MessagesLink() {
+  const [unread, setUnread] = useState(0);
+  const location = useLocation();
+  useEffect(() => {
+    const load = () =>
+    void api<{unread: number;}>('/merchant/messages/unread-count').then((r) => setUnread(r.unread)).catch(() => undefined);
+    load();
+    const t = setInterval(load, POLL_MS);
+    return () => clearInterval(t);
+  }, [location.pathname, location.search]);
+  return (
+    <Link
+      to="/merchant/messages"
+      aria-label={unread ? `Messages, ${unread} unread` : 'Messages'}
+      className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-line text-ink transition-colors duration-150 hover:bg-canvas focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+
+      <MailIcon className="h-4 w-4" />
+      {unread > 0 &&
+      <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-semibold text-white" aria-hidden="true">
+          {unread > 99 ? '99+' : unread}
+        </span>
+      }
+    </Link>);
 
 }

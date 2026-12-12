@@ -41,6 +41,7 @@ model User {
   sessions       Session[]
   conversations  AgentConversation[]
   notifications  Notification[]
+  storeChats     StoreConversation[] @relation("CustomerChats")
   handovers      SupportHandover[]   @relation("HandoverCustomer")
   handled        SupportHandover[]   @relation("HandoverResolver")
 }
@@ -104,6 +105,7 @@ model Merchant {
   members         MerchantMember[]
   invites         StaffInvite[]
   notifications   Notification[]
+  conversations   StoreConversation[]
   deliveryRates   DeliveryRate[]
   products        Product[]
   variants        Variant[]
@@ -467,6 +469,7 @@ model MerchantOrder {
   events        OrderEvent[]
   ledgerEntries LedgerEntry[]
   refunds       Refund[]
+  conversation  StoreConversation?
 
   @@index([merchantId, fulfilmentStatus])
   @@index([fulfilmentStatus, acceptBy])
@@ -823,4 +826,47 @@ model Notification {
 
   @@index([userId, merchantId, createdAt])
   @@index([userId, merchantId, readAt])
+}
+
+// ─────────────────────────── Customer ↔ store messages ───────────────────────────
+
+enum MessageSender {
+  CUSTOMER
+  STORE
+}
+
+/// One conversation per sub-order between the customer and the store, relayed
+/// through WakaTrade (web and the WakaTrade WhatsApp number). Neither side sees
+/// the other's phone number.
+model StoreConversation {
+  id              String         @id @default(uuid()) @db.Uuid
+  merchantOrderId String         @unique @db.Uuid
+  merchantId      String         @db.Uuid
+  customerId      String         @db.Uuid
+  lastMessageAt   DateTime       @default(now())
+  storeReadAt     DateTime?
+  customerReadAt  DateTime?
+  createdAt       DateTime       @default(now())
+  merchantOrder   MerchantOrder  @relation(fields: [merchantOrderId], references: [id], onDelete: Cascade)
+  merchant        Merchant       @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  customer        User           @relation("CustomerChats", fields: [customerId], references: [id], onDelete: Cascade)
+  messages        StoreMessage[]
+
+  @@index([merchantId, lastMessageAt])
+  @@index([customerId, lastMessageAt])
+}
+
+model StoreMessage {
+  id             String            @id @default(uuid()) @db.Uuid
+  seq            Int               @unique @default(autoincrement())
+  conversationId String            @db.Uuid
+  sender         MessageSender
+  /// The staff member who replied, or the customer.
+  senderUserId   String?           @db.Uuid
+  body           String
+  channel        Channel
+  createdAt      DateTime          @default(now())
+  conversation   StoreConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, seq])
 }

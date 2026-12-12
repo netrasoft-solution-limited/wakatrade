@@ -495,7 +495,13 @@ function CustomerCard({ order: o }: {order: MerchantOrder;}) {
   const full = canSeeFullCustomer(o);
   return (
     <Card title={o.method === 'pickup' ? 'Customer (pickup)' : 'Customer and delivery'}>
-      <p className="font-medium">{o.customer.name}</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-medium">{o.customer.name}</p>
+        {/* Through WakaTrade: the customer gets it on WhatsApp; neither side sees the other's number. */}
+        <Link to={`/merchant/messages?order=${encodeURIComponent(o.ref)}`} className="inline-flex h-8 items-center rounded-lg border border-line px-3 text-xs font-medium hover:bg-canvas">
+          Message customer
+        </Link>
+      </div>
       <ul className="mt-3 space-y-2.5 text-sm text-neutral-700">
         <li className="flex gap-2">
           <PhoneIcon className="mt-0.5 h-4 w-4 shrink-0 text-neutral-500" aria-hidden="true" />

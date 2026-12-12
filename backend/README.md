@@ -99,6 +99,9 @@ npm run test:e2e         # needs the seeded database
 | GET | `/merchant/notifications` | `?unread=true&before=` — this person's notifications for the store, newest first, with `unread` count and `nextBefore` for older pages. Created on new paid orders, acceptance reminders and timeouts, low stock after a sale (once a day per item), listing decisions, store approval, payout changes and new team members (the last two owners only) |
 | GET | `/merchant/notifications/unread-count` | For the header bell |
 | POST | `/merchant/notifications/:id/read`, `/merchant/notifications/read-all` | Own notifications only |
+| GET | `/merchant/messages`, `/merchant/messages/unread-count` | Conversations with customers (one per sub-order), unread counts |
+| GET/POST | `/merchant/messages/orders/:subRef` | Read (marks read) / reply `{ text }`. The reply reaches the customer on WhatsApp from the WakaTrade number with a Reply button. Paid orders only; 404 for other stores' orders |
+| GET/POST | `/orders/:ref/messages` | Customer: threads per store on their own order; send `{ subRef, text }` (paid orders only). The store's team is alerted at most every 30 minutes per conversation |
 | GET | `/merchant/settings` | Store profile, delivery rates and pickup, team and pending invites, payout account (masked). Any team member |
 | PUT | `/merchant/settings/profile`, `/delivery` | Owners only (403 `OWNER_ONLY`). Delivery replaces all rates (≤ ₦50,000 each, no duplicate states; delivery or pickup required). Audited |
 | POST | `/merchant/settings/team/invites` | Owners. `{ name, email }` — emails a 7-day link; `DELETE …/invites/:id` withdraws; `DELETE …/members/:userId` removes staff and signs them out. Audited |
@@ -184,6 +187,7 @@ Every inbound WhatsApp message that isn't a sign-in goes to the assistant. Repli
 - **Confirm & pay is deterministic** (`checkout-confirmation.service.ts`). `prepare_checkout` quotes the cart on the server and sends a summary written by code with “Confirm & pay” / “Cancel” buttons. Only the customer's tap places the order — with the exact total shown, once (idempotent), and only from the newest summary; if the cart or a price changed since, nothing is ordered. Pickup is used only when the customer chose it. The order (`channel: WHATSAPP`, WhatsApp updates on) gets a Paystack link; “paid” is only ever said after Paystack confirms.
 - **Human handover** (`handover.service.ts`): on request, complaints, refunds or problems the assistant can't fix. While a handover is open the assistant stays silent in that chat (messages are still stored). Support hours Mon–Sat 8am–8pm Lagos; outside them the customer is told when a person will reply.
 - **Conversation history** (`AgentConversation`) is stored exactly as exchanged with the model, append-only, with token usage for cost tracking. A new conversation starts after 12 quiet hours or when one gets long; the cart and orders carry over because they live on the server.
+- **Messages to stores:** a store's message arrives with a **Reply** button; tapping it sends the customer's next WhatsApp message to that store (`cancel` stops). The assistant's `message_store` tool passes a customer's message on in their words. Neither side sees the other's phone number.
 - Limits: 30 messages per number per 10 minutes; 8 model steps per message.
 
 ### WhatsApp in development (`WHATSAPP_MODE=simulated`)

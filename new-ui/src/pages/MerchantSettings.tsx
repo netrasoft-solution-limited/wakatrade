@@ -363,7 +363,9 @@ function PayoutsTab({ s, owner, onSaved }: TabProps) {
   const [found, setFound] = useState<{accountName: string;bankName: string;} | null>(null);
   const save = useSave(onSaved);
   // A different bank or number needs a fresh lookup.
-  useEffect(() => setFound(null), [bankCode, accountNumber]);
+  useEffect(() => {
+    setFound(null);
+  }, [bankCode, accountNumber]);
 
   return (
     <div className="flex flex-col gap-6">
