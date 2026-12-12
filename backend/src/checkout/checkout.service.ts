@@ -13,6 +13,8 @@ import { orderRef, subOrderRef } from '../common/refs';
 import { PrismaService } from '../prisma/prisma.service';
 import { buildPlan, planView, type MethodChoice } from './checkout.plan';
 import { commissionKobo, commissionRates } from './commission';
+import { allocate } from '../promotions/promotion-rules';
+import { PromotionsService } from '../promotions/promotions.service';
 
 /** How long stock is held while the customer pays (PRD §10.3, proposed defaults). */
 export const HOLD_MINUTES: Record<PaymentMethod, number> = {
@@ -36,6 +38,8 @@ export type PlaceOrderInput = {
   /** The total the customer saw and confirmed. */
   expectedTotalKobo: number;
   channel?: 'WEB' | 'WHATSAPP';
+  /** A promotion code the customer entered at checkout. */
+  promoCode?: string;
 };
 
 const orderInclude = {
@@ -60,12 +64,14 @@ export class CheckoutService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly carts: CartService,
+    private readonly promotions: PromotionsService,
   ) {}
 
   private async plan(
     cartId: string | null,
     state: string,
     methods?: MethodChoice,
+    promo: { code?: string; customerId: string | null } = { customerId: null },
   ) {
     const lines = cartId ? await this.carts.lines(cartId) : [];
     const merchantIds = [
@@ -80,15 +86,33 @@ export class CheckoutService {
         ...(byMerchant.get(r.merchantId) ?? []),
         r,
       ]);
-    return { lines, plan: buildPlan(lines, byMerchant, state, methods) };
+    const plan = buildPlan(lines, byMerchant, state, methods);
+    const promoStatus = await this.promotions.apply(
+      plan,
+      promo.code,
+      promo.customerId,
+    );
+    return { lines, plan, promoStatus };
   }
 
-  async quote(cartId: string | null, state: string, methods?: MethodChoice) {
-    const { lines, plan } = await this.plan(cartId, state, methods);
+  async quote(
+    cartId: string | null,
+    state: string,
+    methods?: MethodChoice,
+    promoCode?: string,
+    customerId: string | null = null,
+  ) {
+    const { lines, plan, promoStatus } = await this.plan(
+      cartId,
+      state,
+      methods,
+      { code: promoCode, customerId },
+    );
     const cartChanged = lines.some((l) => lineIssue(l));
     const view = planView(plan, state);
     return {
       ...view,
+      promo: promoStatus,
       cartChanged,
       canPlaceOrder: view.canPlaceOrder && !cartChanged,
     };
@@ -119,11 +143,18 @@ export class CheckoutService {
     if (!user.phone || !user.phoneVerifiedAt)
       throw new ForbiddenException('Verify your phone number before ordering');
 
-    const { lines, plan } = await this.plan(
+    const { lines, plan, promoStatus } = await this.plan(
       cartId,
       input.address.state,
       input.methods,
+      { code: input.promoCode, customerId: userId },
     );
+    if (promoStatus && !promoStatus.applied)
+      throw new UnprocessableEntityException({
+        code: 'PROMO_NOT_APPLICABLE',
+        message:
+          promoStatus.message ?? 'That code can’t be used on this order.',
+      });
     if (!lines.length) throw new BadRequestException('Your cart is empty');
     if (lines.some((l) => lineIssue(l))) {
       throw new ConflictException({
@@ -197,6 +228,9 @@ export class CheckoutService {
             ],
           );
 
+          // Take the promotion uses under lock; fails if one has just run out.
+          await this.promotions.claim(tx, plan, userId);
+
           const created = await tx.order.create({
             data: {
               ref,
@@ -213,7 +247,9 @@ export class CheckoutService {
               holdUntil,
               itemsTotalKobo: plan.itemsKobo,
               deliveryTotalKobo: plan.deliveryKobo,
+              discountTotalKobo: plan.discountKobo,
               grandTotalKobo: plan.grandKobo,
+              promoCode: promoStatus?.applied ? promoStatus.code : null,
               idempotencyKey: input.idempotencyKey,
               merchantOrders: {
                 create: plan.groups.map((g, i) => ({
@@ -221,15 +257,24 @@ export class CheckoutService {
                   merchantId: g.merchant.id,
                   method: g.method!,
                   deliveryFeeKobo: g.deliveryFeeKobo,
+                  discountKobo: g.discountKobo,
                   etaText: g.method === 'DELIVERY' ? g.delivery?.etaText : null,
                   items: {
-                    create: g.lines.map((l) => {
+                    create: g.lines.map((l, li) => {
                       const bps = rateFor(
                         g.merchant.id,
                         l.variant.product.categoryId,
                       );
                       const lineKobo = l.variant.priceKobo * BigInt(l.qty);
+                      // Items discounts are shared across lines; free delivery isn't an items discount.
+                      const shares = allocate(
+                        g.promotion?.type === 'FREE_DELIVERY'
+                          ? 0n
+                          : g.discountKobo,
+                        g.lines.map((x) => x.variant.priceKobo * BigInt(x.qty)),
+                      );
                       return {
+                        discountKobo: shares[li],
                         variantId: l.variantId,
                         productName: l.variant.product.name,
                         variantName: l.variant.name,
@@ -238,7 +283,11 @@ export class CheckoutService {
                         qty: l.qty,
                         unitPriceKobo: l.variant.priceKobo,
                         commissionRateBps: bps,
-                        commissionKobo: commissionKobo(lineKobo, bps),
+                        // Commission on what the customer actually paid for the line.
+                        commissionKobo: commissionKobo(
+                          lineKobo - shares[li],
+                          bps,
+                        ),
                       };
                     }),
                   },
@@ -247,6 +296,22 @@ export class CheckoutService {
             },
             include: orderInclude,
           });
+
+          for (const g of plan.groups) {
+            if (!g.promotion) continue;
+            const mo = created.merchantOrders.find(
+              (x) => x.merchantId === g.merchant.id,
+            )!;
+            await tx.promotionRedemption.create({
+              data: {
+                promotionId: g.promotion.id,
+                orderId: created.id,
+                merchantOrderId: mo.id,
+                customerId: userId,
+                discountKobo: g.discountKobo,
+              },
+            });
+          }
 
           await tx.stockReservation.createMany({
             data: lines.map((l) => ({
@@ -367,6 +432,7 @@ export class CheckoutService {
         store: { slug: mo.merchant.slug, name: mo.merchant.name },
         method: mo.method,
         deliveryFeeKobo: kobo(mo.deliveryFeeKobo),
+        discountKobo: kobo(mo.discountKobo),
         etaText: mo.etaText,
         pickupAddress:
           mo.method === 'PICKUP' ? mo.merchant.pickupAddress : null,
@@ -391,6 +457,7 @@ export class CheckoutService {
           lineTotalKobo: kobo(i.unitPriceKobo * BigInt(i.qty)),
         })),
       })),
+      promoCode: o.promoCode,
     };
   }
 }

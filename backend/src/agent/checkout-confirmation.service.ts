@@ -31,6 +31,7 @@ type Proposal = {
   methods: MethodChoice;
   paymentMethod: PaymentMethod;
   expectedTotalKobo: number;
+  promoCode?: string;
   /** variant:qty:price for every line, so any cart change invalidates the summary. */
   fingerprint: string;
 };
@@ -86,14 +87,28 @@ export class CheckoutConfirmation {
       address: Proposal['address'];
       pickupSlugs: string[];
       paymentMethod: PaymentMethod;
+      promoCode?: string;
     },
   ) {
     const methods: MethodChoice = Object.fromEntries(
       input.pickupSlugs.map((slug) => [slug, 'PICKUP' as const]),
     );
-    const q = await this.checkout.quote(s.cartId, input.address.state, methods);
+    const q = await this.checkout.quote(
+      s.cartId,
+      input.address.state,
+      methods,
+      input.promoCode,
+      s.userId,
+    );
     if (!q.groups.length)
       return { ready: false, problems: ['The cart is empty.'] };
+    if (input.promoCode && q.promo && !q.promo.applied)
+      return {
+        ready: false,
+        problems: [
+          `${q.promo.message} Tell the customer, and ask whether to continue without the code.`,
+        ],
+      };
     if (q.cartChanged)
       return {
         ready: false,
@@ -130,6 +145,7 @@ export class CheckoutConfirmation {
         q.groups.map((g) => [g.store.slug, g.method ?? undefined]),
       ),
       paymentMethod: input.paymentMethod,
+      promoCode: input.promoCode,
       expectedTotalKobo: q.grandTotalKobo,
       fingerprint: fingerprintOf(q),
     };
@@ -168,6 +184,10 @@ export class CheckoutConfirmation {
           ? `Pickup at ${g.options.pickup?.address ?? 'the store'} — free`
           : `Delivery — ${naira(g.deliveryFeeKobo)}${g.options.delivery?.etaText ? ` (${g.options.delivery.etaText})` : ''}`,
       );
+      if (g.promotion && g.discountKobo > 0)
+        lines.push(
+          `Promotion (${g.promotion.code ?? g.promotion.name}) — −${naira(g.discountKobo)}`,
+        );
     }
     const addr = [p.address.line, p.address.area, p.address.state]
       .filter(Boolean)
@@ -245,7 +265,13 @@ export class CheckoutConfirmation {
     }
 
     const cartId = await this.cartIdFor(p.userId);
-    const q = await this.checkout.quote(cartId, p.address.state, p.methods);
+    const q = await this.checkout.quote(
+      cartId,
+      p.address.state,
+      p.methods,
+      p.promoCode,
+      p.userId,
+    );
     if (
       fingerprintOf(q) !== p.fingerprint ||
       q.grandTotalKobo !== p.expectedTotalKobo ||
@@ -265,6 +291,7 @@ export class CheckoutConfirmation {
         address: p.address,
         methods: p.methods,
         paymentMethod: p.paymentMethod,
+        promoCode: p.promoCode,
         whatsappUpdates: true,
         expectedTotalKobo: p.expectedTotalKobo,
         channel: 'WHATSAPP',

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ProductReviews } from '../components/storefront/ProductReviews';
 import { Stars } from '../components/storefront/Stars';
 import { Link, useParams } from 'react-router-dom';
-import { BadgeCheckIcon, CheckIcon, MinusIcon, PlusIcon, ShieldCheckIcon, StoreIcon, TruckIcon } from 'lucide-react';
+import { BadgeCheckIcon, CheckIcon, MinusIcon, PlusIcon, ShieldCheckIcon, StoreIcon, TagIcon, TruckIcon } from 'lucide-react';
 import { fromProduct, type ApiProduct, type CatalogueProduct, type Merchant } from '../data/catalogue';
 import { categoryPath } from '../components/storefront/StoreHeader';
 import { StoreLayout } from '../components/storefront/StoreLayout';
@@ -58,6 +58,8 @@ function ProductDetail({ product: p, merchant }: {product: CatalogueProduct;merc
   const variant = p.variants.find((v) => v.id === variantId);
   const price = variant?.price ?? Math.min(...p.variants.map((v) => v.price));
   const anyStock = p.variants.some((v) => v.stock > 0);
+  // The store's automatic offers (no code needed); codes stay private.
+  const offers = useApi<{name: string;label: string;endsAt: string | null;}[]>(`/stores/${encodeURIComponent(merchant.id)}/promotions`).data ?? [];
   const inCart = variant ? cart.lines.find((l) => l.variantId === variant.id)?.qty ?? 0 : 0;
   const maxQty = variant ? Math.max(0, Math.min(CART_MAX_QTY, variant.stock - inCart)) : CART_MAX_QTY;
   const stockText = !variant ?
@@ -126,6 +128,12 @@ function ProductDetail({ product: p, merchant }: {product: CatalogueProduct;merc
             {!variant && hasChoice && <span className="mr-1.5 text-base font-normal text-neutral-500">From</span>}
             {formatNaira(price)}
           </p>
+          {offers.map((o) =>
+          <p key={o.name} className="mt-2 flex items-start gap-1.5 rounded-sm bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+              <TagIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span><span className="font-medium">{o.label}</span> from {merchant.name}, applied at checkout{o.endsAt ? ` · ends ${new Date(o.endsAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short' })}` : ''}.</span>
+            </p>
+          )}
 
           {hasChoice &&
           <fieldset className="mt-6" aria-describedby={needChoice ? 'variant-error' : undefined}>

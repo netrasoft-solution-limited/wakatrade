@@ -47,7 +47,7 @@ const merchantSecondary: NavItem[] = [
 { label: 'Notifications', icon: BellIcon, to: '/merchant/notifications' },
 { label: 'Analytics', icon: BarChart3Icon, to: '/merchant/analytics' },
 { label: 'Reviews', icon: StarIcon, to: '/merchant/reviews' },
-{ label: 'Promotions', icon: TagIcon }];
+{ label: 'Promotions', icon: TagIcon, to: '/merchant/promotions' }];
 
 
 const adminPrimary: NavItem[] = [

@@ -108,6 +108,7 @@ model Merchant {
   notifications   Notification[]
   conversations   StoreConversation[]
   reviews         Review[]
+  promotions      Promotion[]
   deliveryRates   DeliveryRate[]
   products        Product[]
   variants        Variant[]
@@ -420,6 +421,8 @@ model Order {
   itemsTotalKobo    BigInt
   deliveryTotalKobo BigInt
   discountTotalKobo BigInt        @default(0)
+  /// The promotion code the customer entered, if any.
+  promoCode         String?
   grandTotalKobo    BigInt
   /// Client-supplied key so retried checkout requests create one order.
   idempotencyKey    String?       @unique
@@ -432,6 +435,7 @@ model Order {
   reservations   StockReservation[]
   events         OrderEvent[]
   refunds        Refund[]
+  redemptions    PromotionRedemption[]
 
   @@index([paymentStatus, holdUntil])
 }
@@ -474,6 +478,7 @@ model MerchantOrder {
   refunds       Refund[]
   conversation  StoreConversation?
   reviews       Review[]
+  redemption    PromotionRedemption?
 
   @@index([merchantId, fulfilmentStatus])
   @@index([fulfilmentStatus, acceptBy])
@@ -492,6 +497,8 @@ model OrderItem {
   unitPriceKobo     BigInt
   commissionRateBps Int
   commissionKobo    BigInt
+  /// This line's share of the store's promotion discount (commission is on the line minus this).
+  discountKobo      BigInt        @default(0)
   merchantOrder     MerchantOrder @relation(fields: [merchantOrderId], references: [id], onDelete: Cascade)
   variant           Variant       @relation(fields: [variantId], references: [id])
 }
@@ -910,4 +917,60 @@ model Review {
   @@unique([merchantOrderId, productId])
   @@index([productId, status, createdAt])
   @@index([merchantId, createdAt])
+}
+
+// ─────────────────────────── Promotions ───────────────────────────
+
+enum PromotionType {
+  PERCENT
+  FIXED
+  FREE_DELIVERY
+}
+
+/// A store-funded discount on that store's part of an order. With a code the
+/// customer types it at checkout; without one it applies automatically.
+model Promotion {
+  id               String                @id @default(uuid()) @db.Uuid
+  merchantId       String                @db.Uuid
+  name             String
+  /// Upper case, unique across WakaTrade; null for automatic promotions.
+  code             String?               @unique
+  type             PromotionType
+  percentOff       Int?
+  amountOffKobo    BigInt?
+  /// Cap for percentage discounts.
+  maxDiscountKobo  BigInt?
+  /// Minimum spend on this store's items before the discount.
+  minSpendKobo     BigInt                @default(0)
+  startsAt         DateTime
+  endsAt           DateTime?
+  totalLimit       Int?
+  perCustomerLimit Int?
+  /// Uses held by orders (released if the order is never paid).
+  usedCount        Int                   @default(0)
+  active           Boolean               @default(true)
+  createdById      String                @db.Uuid
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  merchant         Merchant              @relation(fields: [merchantId], references: [id], onDelete: Cascade)
+  redemptions      PromotionRedemption[]
+
+  @@index([merchantId, active])
+}
+
+model PromotionRedemption {
+  id              String        @id @default(uuid()) @db.Uuid
+  promotionId     String        @db.Uuid
+  orderId         String        @db.Uuid
+  merchantOrderId String        @unique @db.Uuid
+  customerId      String        @db.Uuid
+  discountKobo    BigInt
+  createdAt       DateTime      @default(now())
+  /// Set when the order was never paid and the use was given back.
+  releasedAt      DateTime?
+  promotion       Promotion     @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  order           Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  merchantOrder   MerchantOrder @relation(fields: [merchantOrderId], references: [id], onDelete: Cascade)
+
+  @@index([promotionId, customerId])
 }

@@ -67,6 +67,7 @@ export type ApiOrder = {
     store: {slug: string;name: string;};
     method: 'DELIVERY' | 'PICKUP';
     deliveryFeeKobo: number;
+    discountKobo: number;
     etaText: string | null;
     pickupAddress: string | null;
     fulfilmentStatus: FulfilmentStatus;
@@ -94,11 +95,16 @@ export type Quote = {
     method: 'DELIVERY' | 'PICKUP' | null;
     itemsKobo: number;
     deliveryFeeKobo: number;
+    discountKobo: number;
+    promotion: {name: string;code: string | null;label: string;} | null;
     items: {variantId: string;productName: string;variantName: string;qty: number;unitPriceKobo: number;}[];
   }[];
   itemsKobo: number;
   deliveryKobo: number;
+  discountKobo: number;
   grandTotalKobo: number;
+  /** Set when a code was sent: whether it applied, and why not. */
+  promo: {code: string;applied: boolean;message: string;store: string | null;betterOffer: boolean;} | null;
   problems: string[];
   canPlaceOrder: boolean;
   cartChanged: boolean;

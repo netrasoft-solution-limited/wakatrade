@@ -12,12 +12,23 @@ export type GroupPlan = {
   method: FulfilmentMethod | null;
   itemsKobo: bigint;
   deliveryFeeKobo: bigint;
+  /** Store-funded promotion on this group (0 if none); set after buildPlan. */
+  discountKobo: bigint;
+  promotion: {
+    id: string;
+    name: string;
+    code: string | null;
+    type: 'PERCENT' | 'FIXED' | 'FREE_DELIVERY';
+    label: string;
+  } | null;
 };
 
 export type CheckoutPlan = {
   groups: GroupPlan[];
   itemsKobo: bigint;
   deliveryKobo: bigint;
+  discountKobo: bigint;
+  /** items + delivery − discount. */
   grandKobo: bigint;
   /** Human-readable reasons the order can't be placed as chosen. */
   problems: string[];
@@ -83,6 +94,8 @@ export function buildPlan(
       method,
       itemsKobo,
       deliveryFeeKobo,
+      discountKobo: 0n,
+      promotion: null,
     };
   });
 
@@ -92,6 +105,7 @@ export function buildPlan(
     groups,
     itemsKobo,
     deliveryKobo,
+    discountKobo: 0n,
     grandKobo: itemsKobo + deliveryKobo,
     problems,
   };
@@ -116,6 +130,14 @@ export function planView(plan: CheckoutPlan, state: string) {
       method: g.method,
       itemsKobo: kobo(g.itemsKobo),
       deliveryFeeKobo: kobo(g.deliveryFeeKobo),
+      discountKobo: kobo(g.discountKobo),
+      promotion: g.promotion
+        ? {
+            name: g.promotion.name,
+            code: g.promotion.code,
+            label: g.promotion.label,
+          }
+        : null,
       items: g.lines.map((l) => ({
         variantId: l.variantId,
         productName: l.variant.product.name,
@@ -126,6 +148,7 @@ export function planView(plan: CheckoutPlan, state: string) {
     })),
     itemsKobo: kobo(plan.itemsKobo),
     deliveryKobo: kobo(plan.deliveryKobo),
+    discountKobo: kobo(plan.discountKobo),
     grandTotalKobo: kobo(plan.grandKobo),
     problems: plan.problems,
     canPlaceOrder: plan.problems.length === 0 && plan.groups.length > 0,

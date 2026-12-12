@@ -145,6 +145,12 @@ function OrderView({ order: o, reload }: {order: ApiOrder;reload: () => Promise<
               <dt>Delivery</dt>
               <dd className="tabular-nums">{formatNaira(naira(o.totals.deliveryKobo))}</dd>
             </div>
+            {o.totals.discountKobo > 0 &&
+            <div className="flex justify-between text-emerald-700">
+                <dt>Promotions</dt>
+                <dd className="tabular-nums">−{formatNaira(naira(o.totals.discountKobo))}</dd>
+              </div>
+            }
             <div className="flex justify-between pt-1.5 text-base font-semibold">
               <dt>Total</dt>
               <dd className="tabular-nums">{formatNaira(naira(o.totals.grandTotalKobo))}</dd>
@@ -326,6 +332,7 @@ function SubOrderCard({ sub: so, paid }: {sub: ApiOrder['subOrders'][number];pai
         {so.method === 'PICKUP' ?
         `Pickup from ${so.pickupAddress ?? 'the seller'} · free` :
         `Delivery · ${so.etaText ? `${so.etaText} · ` : ''}${formatNaira(naira(so.deliveryFeeKobo))}`}
+        {so.discountKobo > 0 && <span className="block text-emerald-700">Promotion · −{formatNaira(naira(so.discountKobo))}</span>}
         {delivery && <span className="block font-medium text-market-ink">{delivery}</span>}
         {so.dispatch &&
         <span className="block">

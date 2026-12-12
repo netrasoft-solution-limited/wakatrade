@@ -278,7 +278,10 @@ export class FulfilmentService {
         discountKobo: kobo(mo.discountKobo),
         totalKobo: kobo(itemsKobo + mo.deliveryFeeKobo - mo.discountKobo),
         commissionKobo: kobo(commission),
-        netKobo: kobo(itemsKobo + mo.deliveryFeeKobo - commission),
+        // What the store earns: matches the ledger (sale net of its promotion, minus commission).
+        netKobo: kobo(
+          itemsKobo + mo.deliveryFeeKobo - mo.discountKobo - commission,
+        ),
       },
       refund: refund
         ? { amountKobo: kobo(refund.amountKobo), status: refund.status }

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env';
+import { PromotionsService } from '../promotions/promotions.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 const SWEEP_EVERY_MS = 30_000;
@@ -25,6 +26,7 @@ export class ReservationExpiryService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService<Env, true>,
+    private readonly promotions: PromotionsService,
   ) {}
 
   onModuleInit() {
@@ -80,6 +82,8 @@ export class ReservationExpiryService implements OnModuleInit, OnModuleDestroy {
           where: { id },
           data: { paymentStatus: 'PAYMENT_FAILED' },
         });
+        // Unpaid: the promotion uses it held go back.
+        await this.promotions.release(tx, id);
         await tx.merchantOrder.updateMany({
           where: { orderId: id, fulfilmentStatus: 'PENDING_ACCEPTANCE' },
           data: {

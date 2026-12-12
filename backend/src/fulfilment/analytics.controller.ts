@@ -90,6 +90,7 @@ export class MerchantAnalyticsController {
         sales: bigint;
         commission: bigint;
         delivery: bigint;
+        discounts: bigint;
         customers: number;
       }[]
     >`
@@ -100,6 +101,9 @@ export class MerchantAnalyticsController {
              COALESCE((SELECT SUM(x."deliveryFeeKobo") FROM "MerchantOrder" x JOIN "Order" xo ON xo.id = x."orderId"
                        WHERE x."merchantId" = ${m}::uuid AND xo."paidAt" >= ${start} AND xo."paidAt" < ${end}
                          AND x."fulfilmentStatus" NOT IN ('REJECTED', 'CANCELLED')), 0)::bigint AS delivery,
+             COALESCE((SELECT SUM(x."discountKobo") FROM "MerchantOrder" x JOIN "Order" xo ON xo.id = x."orderId"
+                       WHERE x."merchantId" = ${m}::uuid AND xo."paidAt" >= ${start} AND xo."paidAt" < ${end}
+                         AND x."fulfilmentStatus" NOT IN ('REJECTED', 'CANCELLED')), 0)::bigint AS discounts,
              COUNT(DISTINCT o."customerId")::int AS customers
       FROM "MerchantOrder" mo JOIN "Order" o ON o.id = mo."orderId" JOIN "OrderItem" oi ON oi."merchantOrderId" = mo.id
       WHERE mo."merchantId" = ${m}::uuid AND ${SOLD} AND o."paidAt" >= ${start} AND o."paidAt" < ${end}`;
@@ -215,6 +219,7 @@ export class MerchantAnalyticsController {
       const sales = n(t.sales);
       const commission = n(t.commission);
       const deliveryFees = n(t.delivery);
+      const discounts = n(t.discounts);
       return {
         salesKobo: sales,
         orders: t.orders,
@@ -223,8 +228,10 @@ export class MerchantAnalyticsController {
         averageOrderKobo: t.orders ? Math.round(sales / t.orders) : 0,
         commissionKobo: commission,
         deliveryFeesKobo: deliveryFees,
+        /** Store-funded promotions given to customers. */
+        discountsKobo: discounts,
         /** What the store earns: items + delivery − WakaTrade commission. */
-        earningsKobo: sales + deliveryFees - commission,
+        earningsKobo: sales + deliveryFees - discounts - commission,
       };
     };
     const totalSales = n(now[0].sales);
@@ -327,12 +334,13 @@ export class MerchantAnalyticsController {
         qty: number;
         unit: bigint;
         commission: bigint;
+        discount: bigint;
       }[]
     >`
       SELECT o."paidAt", mo.ref, mo."fulfilmentStatus"::text AS status, o.channel::text AS channel, mo.method::text AS method,
              o."paymentMethod"::text AS payment, o."addressState" AS state, o."addressArea" AS area,
              split_part(o."contactName", ' ', 1) AS customer, oi."productName" AS product, oi."variantName" AS variant,
-             oi.sku, oi.qty, oi."unitPriceKobo" AS unit, oi."commissionKobo" AS commission
+             oi.sku, oi.qty, oi."unitPriceKobo" AS unit, oi."commissionKobo" AS commission, oi."discountKobo" AS discount
       FROM "MerchantOrder" mo JOIN "Order" o ON o.id = mo."orderId" JOIN "OrderItem" oi ON oi."merchantOrderId" = mo.id
       WHERE mo."merchantId" = ${store.id}::uuid AND o."paidAt" IS NOT NULL
         AND o."paidAt" >= ${r.start} AND o."paidAt" < ${r.end}
@@ -360,6 +368,7 @@ export class MerchantAnalyticsController {
       'Qty',
       'Unit price (NGN)',
       'Line total (NGN)',
+      'Promotion discount (NGN)',
       'Commission (NGN)',
       'You earn on line (NGN)',
     ];
@@ -381,8 +390,9 @@ export class MerchantAnalyticsController {
         String(x.qty),
         naira(x.unit),
         naira(line),
+        naira(x.discount),
         naira(x.commission),
-        naira(line - x.commission),
+        naira(line - x.discount - x.commission),
       ];
     });
     res.setHeader(

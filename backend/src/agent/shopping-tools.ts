@@ -263,6 +263,11 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
             'Store slugs the customer will collect from instead of delivery.',
         },
         payment_method: { type: 'string', enum: ['CARD', 'TRANSFER', 'USSD'] },
+        promo_code: {
+          type: 'string',
+          description:
+            'A promotion code the customer gave, exactly as they typed it. Automatic store promotions apply without one.',
+        },
       },
       required: ['state', 'area', 'payment_method'],
       additionalProperties: false,
@@ -563,6 +568,11 @@ export class ShoppingTools {
         'pickup_from_stores must be store slugs from view_cart',
       );
 
+    const promoCode = str(input, 'promo_code', {
+      max: 30,
+      optional: true,
+    });
+
     const contactName =
       given ?? (s.name !== 'WakaTrade customer' ? s.name : undefined);
     if (!contactName)
@@ -575,6 +585,7 @@ export class ShoppingTools {
       address: { state: st, area, line, instructions },
       pickupSlugs: pickups as string[],
       paymentMethod: method,
+      promoCode,
     });
   }
 

@@ -15,6 +15,7 @@ import { MerchantMessages } from './pages/MerchantMessages';
 import { MerchantNotifications } from './pages/MerchantNotifications';
 import { MerchantOverview } from './pages/MerchantOverview';
 import { MerchantReviews } from './pages/MerchantReviews';
+import { MerchantPromotions } from './pages/MerchantPromotions';
 import { MerchantSettings } from './pages/MerchantSettings';
 import { MerchantShipments } from './pages/MerchantShipments';
 import { StaffInviteAccept } from './pages/StaffInviteAccept';
@@ -88,6 +89,7 @@ export function App() {
               <Route path="messages" element={<MerchantMessages />} />
               <Route path="analytics" element={<MerchantAnalytics />} />
               <Route path="reviews" element={<MerchantReviews />} />
+              <Route path="promotions" element={<MerchantPromotions />} />
               <Route path="customers/:id" element={<MerchantCustomerDetail />} />
               <Route path="products" element={<MerchantProducts />} />
               <Route path="products/new" element={<MerchantProductEditor />} />

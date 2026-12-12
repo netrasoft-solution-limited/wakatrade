@@ -35,6 +35,7 @@ import { CART_COOKIE, CartModule } from '../cart/cart.controller';
 import { CartService } from '../cart/cart.service';
 import { NIGERIAN_STATES } from '../common/nigeria';
 import type { MethodChoice } from './checkout.plan';
+import { PromotionsModule } from '../promotions/promotions.module';
 import { CheckoutService } from './checkout.service';
 import { ReservationExpiryService } from './reservation-expiry.service';
 
@@ -65,6 +66,11 @@ class QuoteBody {
   @IsOptional()
   @IsObject()
   methods?: Record<string, string>;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  promoCode?: string;
 }
 
 class PlaceOrderBody {
@@ -94,6 +100,12 @@ class PlaceOrderBody {
   @IsInt()
   @Min(0)
   expectedTotalKobo!: number;
+
+  /** A promotion code the customer applied at checkout. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  promoCode?: string;
 }
 
 function parseMethods(raw?: Record<string, string>): MethodChoice | undefined {
@@ -136,7 +148,13 @@ export class CheckoutController {
   async quote(@Body() body: QuoteBody, @Req() req: Request) {
     const user = await optionalUser(this.sessions, req);
     const cartId = await this.cartIdFor(req, user?.id ?? null);
-    return this.checkout.quote(cartId, body.state, parseMethods(body.methods));
+    return this.checkout.quote(
+      cartId,
+      body.state,
+      parseMethods(body.methods),
+      body.promoCode,
+      user?.id ?? null,
+    );
   }
 
   @Post('checkout/orders')
@@ -175,7 +193,7 @@ export class CheckoutController {
 }
 
 @Module({
-  imports: [CartModule],
+  imports: [CartModule, PromotionsModule],
   controllers: [CheckoutController],
   providers: [CheckoutService, ReservationExpiryService],
   exports: [CheckoutService, ReservationExpiryService],

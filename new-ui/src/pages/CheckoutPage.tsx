@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { AlertCircleIcon, BadgeCheckIcon, LockIcon } from 'lucide-react';
+import { AlertCircleIcon, BadgeCheckIcon, LockIcon, TagIcon, XIcon } from 'lucide-react';
 import { nigerianStates } from '../data/catalogue';
 import { paymentMethods, type PaymentMethod, type Quote } from '../data/customerOrders';
 import { CustomerSignIn } from '../components/storefront/CustomerSignIn';
@@ -25,6 +25,8 @@ type GroupPlan = {
   pickup: string | null;
   method: Method | null;
   fee: number;
+  discount: number;
+  promotion: Quote['groups'][number]['promotion'];
 };
 
 export function CheckoutPage() {
@@ -48,6 +50,9 @@ export function CheckoutPage() {
   const [quoteError, setQuoteError] = useState('');
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState('');
+  // The code the customer applied (sent with every quote and the order); the box's text before applying.
+  const [promoCode, setPromoCode] = useState('');
+  const [promoInput, setPromoInput] = useState('');
 
   const user = auth.user;
   const isCustomer = !!user?.roles.includes('CUSTOMER');
@@ -64,7 +69,7 @@ export function CheckoutPage() {
         return null;
       }
       try {
-        const q = await api<Quote>('/checkout/quote', { body: { state, methods: chosen } });
+        const q = await api<Quote>('/checkout/quote', { body: { state, methods: chosen, promoCode: promoCode || undefined } });
         setQuote(q);
         setQuoteError('');
         return q;
@@ -73,7 +78,7 @@ export function CheckoutPage() {
         return null;
       }
     },
-    [state, chosen]
+    [state, chosen, promoCode]
   );
   useEffect(() => {
     void requote();
@@ -98,14 +103,19 @@ export function CheckoutPage() {
       delivery: g?.options.delivery ? { fee: naira(g.options.delivery.feeKobo), days: g.options.delivery.etaText } : null,
       pickup: g?.options.pickup?.address ?? null,
       method: g?.method ?? null,
-      fee: g ? naira(g.deliveryFeeKobo) : 0
+      fee: g ? naira(g.deliveryFeeKobo) : 0,
+      discount: g ? naira(g.discountKobo) : 0,
+      promotion: g?.promotion ?? null
     };
   });
 
   const needsAddress = plans.some((p) => p.method === 'DELIVERY');
   const itemsTotal = quote ? naira(quote.itemsKobo) : plans.reduce((s, p) => s + p.itemsTotal, 0);
   const deliveryTotal = quote ? naira(quote.deliveryKobo) : 0;
+  const discountTotal = quote ? naira(quote.discountKobo) : 0;
   const grandTotal = quote ? naira(quote.grandTotalKobo) : itemsTotal;
+  // A code that was sent but doesn't apply is shown with the reason, and not sent with the order.
+  const promoProblem = promoCode && quote?.promo && !quote.promo.applied ? quote.promo.message : '';
 
   const errors: Record<string, string> = {};
   if (tried) {
@@ -146,6 +156,7 @@ export function CheckoutPage() {
           methods: Object.fromEntries(quote!.groups.filter((g) => g.method).map((g) => [g.store.slug, g.method])),
           paymentMethod: payment,
           whatsappUpdates,
+          promoCode: promoCode && !promoProblem ? promoCode : undefined,
           // Explicit confirmation: the order is refused if the total moved (PRD §7.4).
           expectedTotalKobo: quote!.grandTotalKobo
         }
@@ -376,6 +387,12 @@ export function CheckoutPage() {
                         <span className="tabular-nums">{formatNaira(l.variant.price * l.qty)}</span>
                       </li>
                   )}
+                    {p.promotion && p.discount > 0 &&
+                  <li className="flex justify-between gap-3 text-emerald-700">
+                        <span className="min-w-0">{p.promotion.code ?? p.promotion.name} · {p.promotion.label}</span>
+                        <span className="tabular-nums">−{formatNaira(p.discount)}</span>
+                      </li>
+                  }
                     <li className="flex justify-between gap-3 text-neutral-500">
                       <span>{!quote ? 'Delivery' : p.method === 'PICKUP' ? 'Pickup' : p.method === 'DELIVERY' ? `Delivery · ${p.delivery?.days ?? ''}` : 'Delivery unavailable'}</span>
                       <span className="tabular-nums">{!quote || !p.method ? '—' : p.fee ? formatNaira(p.fee) : 'Free'}</span>
@@ -393,11 +410,32 @@ export function CheckoutPage() {
                 <dt>Delivery</dt>
                 <dd className="tabular-nums">{quote ? formatNaira(deliveryTotal) : 'Choose your state'}</dd>
               </div>
+              {discountTotal > 0 &&
+              <div className="flex justify-between text-emerald-700">
+                  <dt>Promotions</dt>
+                  <dd className="tabular-nums">−{formatNaira(discountTotal)}</dd>
+                </div>
+              }
               <div className="flex justify-between pt-2 text-lg font-semibold">
                 <dt>Total</dt>
                 <dd className="tabular-nums">{formatNaira(grandTotal)}</dd>
               </div>
             </dl>
+            <div className="mt-4 border-t border-neutral-200 pt-4">
+              {promoCode && !promoProblem ?
+              <p className="flex items-center justify-between gap-2 text-sm">
+                  <span className="flex items-center gap-1.5 font-medium text-emerald-700"><TagIcon className="h-4 w-4" aria-hidden="true" />{promoCode.toUpperCase()}{quote ? ' applied' : ' — checked once you choose your state'}</span>
+                  <button type="button" onClick={() => {setPromoCode('');setPromoInput('');}} className="flex items-center gap-1 text-xs text-neutral-600 hover:text-ink" aria-label={`Remove code ${promoCode}`}><XIcon className="h-3.5 w-3.5" aria-hidden="true" />Remove</button>
+                </p> :
+
+              <form onSubmit={(e) => {e.preventDefault();setPromoCode(promoInput.trim());}} className="flex gap-2">
+                  <label htmlFor="co-promo" className="sr-only">Promo code</label>
+                  <input id="co-promo" value={promoInput} onChange={(e) => setPromoInput(e.target.value)} maxLength={30} placeholder="Promo code" autoCapitalize="characters" className="h-10 min-w-0 flex-1 rounded-sm border border-neutral-300 bg-white px-3 text-sm uppercase placeholder:normal-case focus:border-market-ink focus:outline-none focus:ring-2 focus:ring-market-amber/40" aria-describedby={promoProblem ? 'co-promo-error' : undefined} aria-invalid={!!promoProblem && !quote?.promo?.betterOffer} />
+                  <button type="submit" disabled={!promoInput.trim()} className="h-10 rounded-sm border border-market-ink px-4 text-sm font-medium hover:bg-neutral-50 disabled:opacity-50">Apply</button>
+                </form>
+              }
+              {promoProblem && <p id="co-promo-error" role="alert" className={`mt-2 text-xs ${quote?.promo?.betterOffer ? 'text-emerald-700' : 'text-red-700'}`}>{promoProblem}</p>}
+            </div>
             <button
               type="button"
               onClick={() => void place()}

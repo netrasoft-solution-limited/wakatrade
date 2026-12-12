@@ -414,6 +414,75 @@ describe('WhatsApp assistant — Claude with shopping tools', () => {
     expect(JSON.stringify(res[2].content)).toContain('12 Dugbe Market Road');
   });
 
+  it('applies a promotion code the customer gives, shown in the summary and the order', async () => {
+    const code = `WA${f.tag.toUpperCase()}`;
+    const promo = await prisma.promotion.create({
+      data: {
+        merchantId: f.oyoShop.id,
+        name: 'WhatsApp test',
+        code,
+        type: 'FIXED',
+        amountOffKobo: BigInt(naira(2_000)),
+        startsAt: new Date(Date.now() - 60_000),
+        perCustomerLimit: 1,
+        createdById: (await prisma.user.findFirstOrThrow()).id,
+      },
+    });
+    try {
+      const c = chat(app, 'Ngozi Eze');
+      const checkout = (promo_code: string) =>
+        use('prepare_checkout', {
+          state: 'Oyo',
+          area: 'Bodija, Ibadan',
+          address_line: '5 Ring Road',
+          payment_method: 'CARD',
+          promo_code,
+        });
+      let res: { content: unknown; is_error?: boolean }[] = [];
+      claude.steps = [
+        () => [use('add_to_cart', { variant_id: f.buds.black, qty: 1 })],
+        () => [checkout('NOTACODE')],
+        (p) => {
+          res = results(p);
+          return [checkout(code.toLowerCase())];
+        },
+        (p) => {
+          res.push(...results(p));
+          return [say('Here’s your order with the discount 👇')];
+        },
+      ];
+      const [, summary] = await c.say(
+        'Earbuds to 5 Ring Road, Bodija. Card. Code notacode',
+      );
+      expect(res[0].content).toMatchObject({ ready: false });
+      expect(JSON.stringify(res[0].content)).toContain('isn’t valid');
+      // ₦15,000 + ₦1,500 delivery − ₦2,000
+      expect(res[1].content).toMatchObject({ ready: true, total: '₦14,500' });
+      expect(summary.body.text).toContain(`Promotion (${code}) — −₦2,000`);
+      expect(summary.body.text).toContain('*Total: ₦14,500*');
+
+      await c.tap(summary.body.buttons![0].id);
+      const { userId } = await c.session();
+      const order = await prisma.order.findFirstOrThrow({
+        where: { customerId: userId },
+      });
+      expect(order).toMatchObject({
+        promoCode: code,
+        discountTotalKobo: BigInt(naira(2_000)),
+        grandTotalKobo: BigInt(naira(14_500)),
+      });
+      expect(
+        (await prisma.promotion.findUniqueOrThrow({ where: { id: promo.id } }))
+          .usedCount,
+      ).toBe(1);
+    } finally {
+      await prisma.promotion.update({
+        where: { id: promo.id },
+        data: { active: false },
+      });
+    }
+  });
+
   it('understands the usual names for Abuja', async () => {
     const c = chat(app);
     const seen: { content: unknown; is_error?: boolean }[] = [];

@@ -432,8 +432,9 @@ export class PaymentsService {
             merchantId: mo.merchantId,
             merchantOrderId: mo.id,
             type: 'SALE',
-            amountKobo: itemsKobo + mo.deliveryFeeKobo,
-            description: `Sale · ${units} ${units === 1 ? 'item' : 'items'}${mo.deliveryFeeKobo > 0n ? ' + delivery' : ''} · ${mo.ref}`,
+            // What the customer paid this store: items + delivery − the store's promotion.
+            amountKobo: itemsKobo + mo.deliveryFeeKobo - mo.discountKobo,
+            description: `Sale · ${units} ${units === 1 ? 'item' : 'items'}${mo.deliveryFeeKobo > 0n ? ' + delivery' : ''}${mo.discountKobo > 0n ? ` − ${naira(mo.discountKobo)} promotion` : ''} · ${mo.ref}`,
           },
           {
             merchantId: mo.merchantId,
