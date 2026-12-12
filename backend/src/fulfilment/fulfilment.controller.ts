@@ -27,6 +27,7 @@ import { AuthGuard, CurrentUser, Roles } from '../auth/guards';
 import type { AuthUser } from '../auth/session.service';
 import { AcceptanceDeadlineService } from './acceptance-deadline.service';
 import { MerchantFinanceController } from './finance.controller';
+import { MerchantAnalyticsController } from './analytics.controller';
 import { MerchantCustomersController } from './customers.controller';
 import { MerchantOverviewController } from './overview.controller';
 import { MerchantShipmentsController } from './shipments.controller';
@@ -208,6 +209,7 @@ function checkRef(ref: string) {
     MerchantOverviewController,
     MerchantCustomersController,
     MerchantShipmentsController,
+    MerchantAnalyticsController,
   ],
   providers: [FulfilmentService, AcceptanceDeadlineService],
   exports: [FulfilmentService, AcceptanceDeadlineService],

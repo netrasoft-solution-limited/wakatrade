@@ -45,7 +45,7 @@ const merchantPrimary: NavItem[] = [
 const merchantSecondary: NavItem[] = [
 { label: 'Messages', icon: MessageSquareIcon, to: '/merchant/messages' },
 { label: 'Notifications', icon: BellIcon, to: '/merchant/notifications' },
-{ label: 'Analytics', icon: BarChart3Icon },
+{ label: 'Analytics', icon: BarChart3Icon, to: '/merchant/analytics' },
 { label: 'Reviews', icon: StarIcon },
 { label: 'Promotions', icon: TagIcon }];
 

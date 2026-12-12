@@ -102,6 +102,8 @@ npm run test:e2e         # needs the seeded database
 | GET | `/merchant/messages`, `/merchant/messages/unread-count` | Conversations with customers (one per sub-order), unread counts |
 | GET/POST | `/merchant/messages/orders/:subRef` | Read (marks read) / reply `{ text }`. The reply reaches the customer on WhatsApp from the WakaTrade number with a Reply button. Paid orders only; 404 for other stores' orders |
 | GET/POST | `/orders/:ref/messages` | Customer: threads per store on their own order; send `{ subRef, text }` (paid orders only). The store's team is alerted at most every 30 minutes per conversation |
+| GET | `/merchant/analytics` | `?from=YYYY-MM-DD&to=YYYY-MM-DD` (Lagos days, ≤ 366) — sales, commission, delivery fees, earnings vs the period before; series by day/week/month; products, states, channels, payment methods; new vs returning customers; acceptance, rejections, missed deadlines, delivery time, failed attempts |
+| GET | `/merchant/analytics/export.csv` | Same range — one row per order line (all paid orders, with status), Excel-safe (BOM, formula cells neutralised) |
 | GET | `/merchant/settings` | Store profile, delivery rates and pickup, team and pending invites, payout account (masked). Any team member |
 | PUT | `/merchant/settings/profile`, `/delivery` | Owners only (403 `OWNER_ONLY`). Delivery replaces all rates (≤ ₦50,000 each, no duplicate states; delivery or pickup required). Audited |
 | POST | `/merchant/settings/team/invites` | Owners. `{ name, email }` — emails a 7-day link; `DELETE …/invites/:id` withdraws; `DELETE …/members/:userId` removes staff and signs them out. Audited |

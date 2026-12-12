@@ -8,6 +8,7 @@ import { CustomerOrderPage } from './pages/CustomerOrderPage';
 import { MerchantFinance } from './pages/MerchantFinance';
 import { MerchantOrderDetail } from './pages/MerchantOrderDetail';
 import { MerchantOrders } from './pages/MerchantOrders';
+import { MerchantAnalytics } from './pages/MerchantAnalytics';
 import { MerchantCustomerDetail } from './pages/MerchantCustomerDetail';
 import { MerchantCustomers } from './pages/MerchantCustomers';
 import { MerchantMessages } from './pages/MerchantMessages';
@@ -83,6 +84,7 @@ export function App() {
               <Route path="shipments" element={<MerchantShipments />} />
               <Route path="notifications" element={<MerchantNotifications />} />
               <Route path="messages" element={<MerchantMessages />} />
+              <Route path="analytics" element={<MerchantAnalytics />} />
               <Route path="customers/:id" element={<MerchantCustomerDetail />} />
               <Route path="products" element={<MerchantProducts />} />
               <Route path="products/new" element={<MerchantProductEditor />} />
