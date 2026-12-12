@@ -12,6 +12,7 @@ import {
   LifeBuoyIcon,
   MessageSquareIcon,
   PackageIcon,
+  PercentIcon,
   PlusIcon,
   RotateCcwIcon,
   ScaleIcon,
@@ -70,6 +71,7 @@ const adminPrimary: NavItem[] = [
 
 
 const adminSecondary: NavItem[] = [
+{ label: 'Commission', icon: PercentIcon, to: '/admin/commission' },
 { label: 'Team', icon: UsersIcon, to: '/admin/team' },
 { label: 'Audit log', icon: ScrollTextIcon, to: '/admin/audit' }];
 

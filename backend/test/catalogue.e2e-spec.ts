@@ -57,7 +57,7 @@ describe('Catalogue API', () => {
 
   it('lists categories in display order', async () => {
     const res = await api().get('/api/v1/categories').expect(200);
-    expect((res.body as { slug: string }[]).map((c) => c.slug)).toEqual([
+    const seeded = [
       'audio',
       'computer-accessories',
       'gaming',
@@ -66,7 +66,11 @@ describe('Catalogue API', () => {
       'drinks',
       'tea-and-coffee',
       'snacks',
-    ]);
+    ];
+    // Other tests add their own categories to the shared database; the
+    // standard ones must all be there, in display order.
+    const slugs = (res.body as { slug: string }[]).map((c) => c.slug);
+    expect(slugs.filter((x) => seeded.includes(x))).toEqual(seeded);
   });
 
   it('returns only published listings, out-of-stock last', async () => {

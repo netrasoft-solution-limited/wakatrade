@@ -42,6 +42,7 @@ const signed = (n: number) => n < 0 ? `−${formatNaira(-n)}` : formatNaira(n);
 
 export function MerchantFinance() {
   const res = useApi<ApiFinance>('/merchant/finance?days=90');
+  const rate = useApi<{ratePercent: number;storeRate: boolean;categories: {category: string;ratePercent: number;}[];}>('/merchant/commission').data;
   const now = useNow(60_000);
   const [days, setDays] = useState(30);
   const [view, setView] = useState<'transactions' | 'payouts'>('transactions');
@@ -140,7 +141,12 @@ export function MerchantFinance() {
             </dl>
             <p className="mt-5 flex items-start gap-1.5 border-t border-line pt-4 text-xs text-neutral-600">
               <InfoIcon className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              Commission is charged on item prices, not delivery fees. Discounts funded by WakaTrade don’t reduce your earnings. Rates shown are placeholders until commercial terms are agreed.
+              <span>
+                {rate ?
+                <>Your commission rate is <strong className="font-medium text-ink">{rate.ratePercent}%</strong>{rate.storeRate ? ' (a rate agreed for your store)' : ''}{rate.categories.length ? `, except ${rate.categories.map((c) => `${c.category} ${c.ratePercent}%`).join(', ')}` : ''}. </> :
+                null}
+                Commission is charged on item prices after your promotion discount, not on delivery fees. Each order keeps the rate in force when it was placed.
+              </span>
             </p>
           </section>
 

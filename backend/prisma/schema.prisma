@@ -694,6 +694,7 @@ model Payout {
 }
 
 /// Commission rate with effective dates; snapshotted onto each order item (PRD §11.4).
+/// No store and no category = the platform default. A store rule beats a category rule.
 model CommissionRule {
   id            String    @id @default(uuid()) @db.Uuid
   categoryId    String?   @db.Uuid
@@ -702,6 +703,9 @@ model CommissionRule {
   rateBps       Int
   effectiveFrom DateTime
   effectiveTo   DateTime?
+  /// Who set it (null for rules from setup); every change is also in the audit log.
+  createdById   String?   @db.Uuid
+  createdAt     DateTime  @default(now())
   category      Category? @relation(fields: [categoryId], references: [id])
   merchant      Merchant? @relation(fields: [merchantId], references: [id])
 

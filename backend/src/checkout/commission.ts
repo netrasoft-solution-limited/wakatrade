@@ -1,13 +1,16 @@
 import type { Prisma } from '@prisma/client';
 
-/** Placeholder used only when no rule matches (PRD §11.4: rates not yet agreed). */
+/**
+ * Last resort if no rule at all is in force. The platform default is a rule
+ * (no store, no category) that admins set in Admin → Commission.
+ */
 export const FALLBACK_COMMISSION_BPS = 800;
 
 type Tx = Prisma.TransactionClient;
 
 /**
- * Commission rate in force now: a merchant-specific rule beats a category rule.
- * The result is snapshotted onto each order item.
+ * Commission rate in force now: a store rule beats a category rule, which beats
+ * the platform default. The result is snapshotted onto each order item.
  */
 export async function commissionRates(
   tx: Tx,
@@ -24,6 +27,7 @@ export async function commissionRates(
           OR: [
             { merchantId: { in: merchantIds } },
             { categoryId: { in: categoryIds } },
+            { merchantId: null, categoryId: null },
           ],
         },
       ],
@@ -32,7 +36,11 @@ export async function commissionRates(
   });
   return (merchantId: string, categoryId: string | null) =>
     rules.find((r) => r.merchantId === merchantId)?.rateBps ??
-    rules.find((r) => r.merchantId === null && r.categoryId === categoryId)
+    (categoryId
+      ? rules.find((r) => r.merchantId === null && r.categoryId === categoryId)
+          ?.rateBps
+      : undefined) ??
+    rules.find((r) => r.merchantId === null && r.categoryId === null)
       ?.rateBps ??
     FALLBACK_COMMISSION_BPS;
 }

@@ -40,6 +40,7 @@ const TITLES: [RegExp, string][] = [
 [/^\/admin\/refunds/, 'Refunds · Admin'],
 [/^\/admin\/orders/, 'Orders · Admin'],
 [/^\/admin\/payments/, 'Payments · Admin'],
+[/^\/admin\/commission/, 'Commission · Admin'],
 [/^\/admin\/customers/, 'Customers · Admin'],
 [/^\/admin\/audit/, 'Audit log · Admin']];
 
