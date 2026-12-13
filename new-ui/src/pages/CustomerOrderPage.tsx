@@ -63,7 +63,7 @@ export function CustomerOrderPage() {
         <div className="mx-auto max-w-md rounded border border-neutral-200 p-6">
             <h1 className="text-2xl font-medium">Sign in to see order {ref}</h1>
             <div className="mt-4">
-              <CustomerSignIn intro="Use the phone number you ordered with." />
+              <CustomerSignIn intro="Sign in with the email you ordered with." />
             </div>
           </div> :
         res.data ?

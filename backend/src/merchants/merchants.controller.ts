@@ -8,8 +8,11 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { MerchantStatus } from '@prisma/client';
 import { Transform } from 'class-transformer';
 import {
@@ -25,7 +28,8 @@ import {
   MinLength,
 } from 'class-validator';
 import { AuthGuard, CurrentUser, Roles } from '../auth/guards';
-import type { AuthUser } from '../auth/session.service';
+import { SessionService, type AuthUser } from '../auth/session.service';
+import { RateLimiter } from '../common/rate-limit';
 import { NIGERIAN_STATES } from '../common/nigeria';
 import { PaymentsModule } from '../payments/payments.controller';
 import { MerchantApplications } from './merchant-applications.service';
@@ -113,7 +117,52 @@ class RejectBody {
   reason!: string;
 }
 
-/** Apply to sell on WakaTrade (PRD §8.1). Any signed-in customer with a verified phone. */
+class SignupCodeBody {
+  @Transform(trim)
+  @IsEmail({}, { message: 'Enter a valid email address.' })
+  @MaxLength(200)
+  email!: string;
+}
+
+/**
+ * Sell on WakaTrade with just an email (PRD §8.1): a code to the address, then
+ * the business details. The new owner is signed in to Seller Centre at once;
+ * the store stays pending until WakaTrade approves it.
+ */
+@Controller('merchant/signup')
+export class MerchantSignupController {
+  constructor(
+    private readonly applications: MerchantApplications,
+    private readonly sessions: SessionService,
+    private readonly limiter: RateLimiter,
+  ) {}
+
+  @Post('code')
+  @HttpCode(202)
+  code(@Body() body: SignupCodeBody, @Req() req: Request) {
+    return this.applications.sendSignupCode(body.email, req.ip ?? 'unknown');
+  }
+
+  @Post()
+  async signup(
+    @Body() body: ApplicationBody,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.limiter.hit(
+      `seller-signup:ip:${req.ip ?? 'unknown'}`,
+      10,
+      3600,
+      'Too many sign-ups from here. Try again in an hour.',
+    );
+    const { userId, store } = await this.applications.signup(body);
+    const session = await this.sessions.create(userId, 'password', req);
+    this.sessions.setCookie(res, session.token, session.expiresAt);
+    return store;
+  }
+}
+
+/** Apply to sell on WakaTrade (PRD §8.1), for someone already signed in. */
 @Controller('merchant/applications')
 @UseGuards(AuthGuard)
 export class MerchantApplicationsController {
@@ -192,6 +241,7 @@ export class AdminMerchantsController {
 @Module({
   imports: [PaymentsModule],
   controllers: [
+    MerchantSignupController,
     MerchantApplicationsController,
     AdminMerchantsController,
     StoreSettingsController,

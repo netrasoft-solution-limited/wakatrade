@@ -19,7 +19,8 @@ export type AuthUser = {
   method: LoginMethod;
 };
 
-export type LoginMethod = 'whatsapp_link' | 'sms_otp' | 'password';
+export type LoginMethod =
+  'whatsapp_link' | 'sms_otp' | 'email_code' | 'password';
 
 const STAFF_ROLES: Role[] = ['MERCHANT', 'ADMIN', 'SUPPORT'];
 

@@ -34,7 +34,8 @@ import { MerchantProductEditor } from './pages/MerchantProductEditor';
 import { MerchantProducts } from './pages/MerchantProducts';
 import { ProductPage } from './pages/ProductPage';
 import { SearchPage } from './pages/SearchPage';
-import { SellPage } from './pages/SellPage';
+import { SellerLanding } from './pages/seller/SellerLanding';
+import { SellerSignup } from './pages/seller/SellerSignup';
 import { StaffLogin } from './pages/StaffLogin';
 import { StaffResetPassword } from './pages/StaffResetPassword';
 import { Storefront } from './pages/Storefront';
@@ -99,7 +100,8 @@ export function App() {
             <Route path="/staff/reset" element={<StaffResetPassword />} />
             <Route path="/staff/invite/:token" element={<StaffInviteAccept />} />
             <Route path="/staff/join/:token" element={<StaffInviteAccept kind="platform" />} />
-            <Route path="/sell" element={<SellPage />} />
+            <Route path="/sell" element={<SellerLanding />} />
+            <Route path="/sell/start" element={<SellerSignup />} />
 
             <Route path="/merchant" element={<MerchantArea />}>
               <Route index element={<Navigate to="/merchant/overview" replace />} />

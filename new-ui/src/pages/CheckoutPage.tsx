@@ -13,6 +13,12 @@ import { groupByMerchant } from './CartPage';
 
 type Method = 'DELIVERY' | 'PICKUP';
 
+/** A Nigerian mobile in any common form (0803…, +234 803…); the server checks again. */
+const ngMobile = (v: string) => {
+  const d = v.replace(/[\s\-().]/g, '').replace(/^\+/, '');
+  const local = d.startsWith('234') ? d.slice(3) : d.startsWith('0') ? d.slice(1) : d;
+  return /^[789][01]\d{8}$/.test(local);
+};
 const prettyPhone = (e164: string) => `${e164.slice(0, 4)} ${e164.slice(4, 7)} ${e164.slice(7, 10)} ${e164.slice(10)}`;
 
 /** What the page shows per seller: the server's quote once a state is chosen, the cart before. */
@@ -38,6 +44,7 @@ export function CheckoutPage() {
   const idempotencyKey = useRef(crypto.randomUUID());
 
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [state, setState] = useState('');
   const [area, setArea] = useState('');
   const [line, setLine] = useState('');
@@ -58,6 +65,7 @@ export function CheckoutPage() {
   const isCustomer = !!user?.roles.includes('CUSTOMER');
   useEffect(() => {
     if (user && !name && user.name !== 'WakaTrade customer') setName(user.name);
+    if (user?.phone && !phone) setPhone(prettyPhone(user.phone));
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The server prices delivery and totals (PRD §6.5); re-quote whenever the inputs change.
@@ -121,6 +129,7 @@ export function CheckoutPage() {
   if (tried) {
     if (!isCustomer) errors['co-signin'] = 'Sign in with WhatsApp or an SMS code to place your order.';
     if (name.trim().length < 2) errors['co-name'] = 'Enter your full name.';
+    if (!ngMobile(phone)) errors['co-phone'] = 'Enter a Nigerian mobile number, such as 0803 555 0142.';
     if (!state) errors['co-state'] = 'Choose your state.';
     if (state && !area.trim()) errors['co-area'] = 'Enter your city or area.';
     if (needsAddress && line.trim().length < 5) errors['co-line'] = 'Enter your street address.';
@@ -138,6 +147,7 @@ export function CheckoutPage() {
     const ok =
     isCustomer &&
     name.trim().length >= 2 &&
+    ngMobile(phone) &&
     state &&
     area.trim() && (
     !needsAddress || line.trim().length >= 5) &&
@@ -152,6 +162,7 @@ export function CheckoutPage() {
         body: {
           idempotencyKey: idempotencyKey.current,
           contactName: name.trim(),
+          contactPhone: phone.trim(),
           address: { state, area: area.trim(), line: needsAddress ? line.trim() : '', instructions: instructions.trim() },
           methods: Object.fromEntries(quote!.groups.filter((g) => g.method).map((g) => [g.store.slug, g.method])),
           paymentMethod: payment,
@@ -241,7 +252,7 @@ export function CheckoutPage() {
                 isCustomer && user ?
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-market-paper px-3 py-2.5 text-sm">
                     <span>
-                      Signed in with <span className="font-medium">{user.phone ? prettyPhone(user.phone) : 'your number'}</span>
+                      Signed in as <span className="font-medium">{user.email ?? (user.phone ? prettyPhone(user.phone) : 'you')}</span>
                     </span>
                     <button type="button" onClick={() => void auth.logout()} className="text-neutral-600 underline underline-offset-2">
                       Not you?
@@ -252,13 +263,16 @@ export function CheckoutPage() {
                     You’re signed in to a staff account. <button type="button" onClick={() => void auth.logout()} className="font-medium underline">Sign out</button> to shop as a customer.
                   </div> :
 
-                <CustomerSignIn intro="Sign in with your phone number to place your order and get updates. Your cart is kept." />
+                <CustomerSignIn intro="Sign in with your email to place your order. We’ll send you a code; your cart is kept." />
                 }
                 {errors['co-signin'] && <p className="mt-2 text-sm text-red-700">{errors['co-signin']}</p>}
               </div>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <Field id="co-name" label="Full name" error={errors['co-name']} hint="So the seller knows who to deliver to.">
                   <input id="co-name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className={inputCls('co-name')} {...aria('co-name', errors, true)} />
+                </Field>
+                <Field id="co-phone" label="Phone number" error={errors['co-phone']} hint="For the seller or courier to reach you about delivery.">
+                  <input id="co-phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="0803 555 0142" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputCls('co-phone')} {...aria('co-phone', errors, true)} />
                 </Field>
               </div>
               <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-sm">

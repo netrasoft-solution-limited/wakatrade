@@ -7,7 +7,8 @@ import { RedisService } from '../redis/redis.service';
 const CODE_TTL_S = 15 * 60;
 const MAX_TRIES = 5;
 
-export type EmailCodePurpose = 'verify_email' | 'reset_password';
+export type EmailCodePurpose =
+  'verify_email' | 'reset_password' | 'seller_signup' | 'sign_in';
 
 type Pending = { email: string; codeHash: string; tries: number };
 
@@ -19,6 +20,14 @@ const COPY: Record<EmailCodePurpose, { subject: string; line: string }> = {
     subject: 'Your WakaTrade verification code',
     line: 'Use this code to confirm your email address on WakaTrade',
   },
+  sign_in: {
+    subject: 'Your WakaTrade sign-in code',
+    line: 'Use this code to sign in to WakaTrade',
+  },
+  seller_signup: {
+    subject: 'Your WakaTrade seller sign-up code',
+    line: 'Use this code to finish creating your WakaTrade store',
+  },
   reset_password: {
     subject: 'Reset your WakaTrade password',
     line: 'Use this code to set a new password for your WakaTrade account',
@@ -26,6 +35,9 @@ const COPY: Record<EmailCodePurpose, { subject: string; line: string }> = {
 };
 
 /**
+ * `userId` binds a code to one account; for seller sign-up, before any account
+ * exists, it is a subject derived from the address.
+ *
  * Six-digit email codes: proof that someone receives mail at an address, and
  * password resets. Same rules as SMS codes: hashed, single use, five tries,
  * rate limited, and bound to one user and one address.

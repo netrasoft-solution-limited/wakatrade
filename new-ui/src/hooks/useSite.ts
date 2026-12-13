@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 
-export type Site = {whatsappNumber: string;whatsappUrl: string;};
+export type Site = {whatsappNumber: string;whatsappUrl: string;defaultCommissionPercent: number;};
 
 // Fetched once per page load and shared: every header uses it.
 let pending: Promise<Site | null> | null = null;

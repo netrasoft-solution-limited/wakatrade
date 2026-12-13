@@ -1,6 +1,5 @@
 import {
   ConflictException,
-  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -62,29 +61,101 @@ export class MerchantApplications {
     private readonly notifications: NotificationsService,
   ) {}
 
+  /** A signed-in user applies (kept for accounts that already exist). */
   async apply(user: AuthUser, input: ApplicationInput) {
     const me = await this.prisma.user.findUniqueOrThrow({
       where: { id: user.id },
       include: { memberships: true },
     });
-    if (!me.phone || !me.phoneVerifiedAt)
-      throw new ForbiddenException('Verify your phone number first.');
     if (me.memberships.length)
       throw new ConflictException({
         code: 'ALREADY_MERCHANT',
         message: 'You already have a store on WakaTrade.',
       });
-
     const email = input.email.trim().toLowerCase();
     const taken = await this.prisma.user.findUnique({ where: { email } });
-    if (taken && taken.id !== me.id)
-      throw new ConflictException({
-        code: 'EMAIL_IN_USE',
-        message: 'That email is already used by another WakaTrade account.',
-      });
+    if (taken && taken.id !== me.id) throw emailInUse();
     await this.emailCodes.verify('verify_email', me.id, email, input.emailCode);
-    const passwordHash = await hashPassword(input.password);
+    return this.createStore(me.id, input, email, me.phone);
+  }
 
+  /** Step 1 of signing up with just an email: a code proving the address is theirs. */
+  async sendSignupCode(address: string, ip: string) {
+    const email = address.trim().toLowerCase();
+    await this.assertEmailFree(email);
+    return this.emailCodes.send(
+      'seller_signup',
+      signupSubject(email),
+      email,
+      ip,
+    );
+  }
+
+  /**
+   * Step 2: create the seller's account and store from the emailed code. No
+   * phone number is needed; the store starts pending WakaTrade's review.
+   * Returns the new user's id so the caller can sign them in.
+   */
+  async signup(input: ApplicationInput) {
+    const email = input.email.trim().toLowerCase();
+    await this.emailCodes.verify(
+      'seller_signup',
+      signupSubject(email),
+      email,
+      input.emailCode,
+    );
+    const existing = await this.assertEmailFree(email);
+    const userId =
+      existing?.id ??
+      (
+        await this.prisma.user.create({
+          data: {
+            email,
+            name: input.ownerName.trim(),
+            emailVerifiedAt: new Date(),
+          },
+        })
+      ).id;
+    const store = await this.createStore(
+      userId,
+      input,
+      email,
+      existing?.phone ?? null,
+    );
+    return { userId, store };
+  }
+
+  /**
+   * An email can start a seller account unless it already signs in somewhere
+   * (it has a password, a store, or WakaTrade staff access). A shopper record
+   * with that email but no password is taken over: the code proves it's theirs.
+   */
+  private async assertEmailFree(email: string) {
+    const u = await this.prisma.user.findUnique({
+      where: { email },
+      include: { memberships: true, roles: true },
+    });
+    if (
+      u &&
+      (u.passwordHash ||
+        u.memberships.length ||
+        u.roles.some((r) => r.role === 'ADMIN' || r.role === 'SUPPORT'))
+    )
+      throw new ConflictException({
+        code: 'EMAIL_HAS_ACCOUNT',
+        message:
+          'That email already has a WakaTrade account. Sign in to Seller Centre instead, or use “Forgot password?”.',
+      });
+    return u;
+  }
+
+  private async createStore(
+    userId: string,
+    input: ApplicationInput,
+    email: string,
+    phone: string | null,
+  ) {
+    const passwordHash = await hashPassword(input.password);
     const base = slugify(input.businessName);
     for (let attempt = 0; attempt < 5; attempt++) {
       const slug =
@@ -94,7 +165,7 @@ export class MerchantApplications {
       try {
         const merchant = await this.prisma.$transaction(async (tx) => {
           await tx.user.update({
-            where: { id: me.id },
+            where: { id: userId },
             data: {
               name: input.ownerName.trim(),
               email,
@@ -103,7 +174,7 @@ export class MerchantApplications {
             },
           });
           await tx.userRole.createMany({
-            data: [{ userId: me.id, role: 'MERCHANT' }],
+            data: [{ userId, role: 'MERCHANT' }],
             skipDuplicates: true,
           });
           const m = await tx.merchant.create({
@@ -120,14 +191,14 @@ export class MerchantApplications {
                 : null,
               cacNumber: input.cacNumber?.trim().toUpperCase() || null,
               contactEmail: email,
-              contactPhone: me.phone,
+              contactPhone: phone,
               submittedAt: new Date(),
-              members: { create: [{ userId: me.id, role: 'OWNER' }] },
+              members: { create: [{ userId, role: 'OWNER' }] },
             },
           });
           await tx.auditLog.create({
             data: {
-              actorId: me.id,
+              actorId: userId,
               actorRole: 'MERCHANT',
               action: 'merchant.applied',
               targetType: 'Merchant',
@@ -141,9 +212,9 @@ export class MerchantApplications {
         await this.email
           .send({
             to: email,
-            subject: 'We’ve received your WakaTrade store application',
+            subject: 'Welcome to WakaTrade — your store is being reviewed',
             kind: 'merchant_applied',
-            text: `Hi ${input.ownerName.trim().split(' ')[0]},\n\nThanks for applying to sell on WakaTrade. We’ve received the application for “${merchant.name}” and our team will review it, usually within 2 working days.\n\nMeanwhile you can sign in to Seller Centre and prepare your listings as drafts:\n${this.config.get('WEB_URL', { infer: true })}/staff/login\n\nWe’ll email you and send a WhatsApp message when it’s approved.`,
+            text: `Hi ${input.ownerName.trim().split(' ')[0]},\n\nThanks for signing up to sell on WakaTrade. Our team will review “${merchant.name}”, usually within 2 working days, and email you when it’s approved.\n\nMeanwhile you can add your products as drafts, set your delivery fees and add your payout bank account in Seller Centre:\n${this.config.get('WEB_URL', { infer: true })}/staff/login`,
           })
           .catch(() => undefined);
         return this.view(merchant.id);
@@ -454,3 +525,10 @@ export class MerchantApplications {
     }
   }
 }
+
+const signupSubject = (email: string) => `signup:${email}`;
+const emailInUse = () =>
+  new ConflictException({
+    code: 'EMAIL_IN_USE',
+    message: 'That email is already used by another WakaTrade account.',
+  });

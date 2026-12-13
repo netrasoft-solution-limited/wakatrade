@@ -19,7 +19,7 @@ export function MerchantStatusBanner() {
       {text}{' '}
       {store.status === 'SUSPENDED' ?
       <Link to="/merchant/help?new=1" className="font-medium underline">Contact support</Link> :
-      <Link to="/sell" className="font-medium underline">Application status</Link>}
+      <Link to="/sell/start" className="font-medium underline">Application status</Link>}
     </div>);
 
 }

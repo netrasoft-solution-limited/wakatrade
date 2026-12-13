@@ -22,7 +22,7 @@ export function PrivacyPage() {
         body: <>
             <p><strong>If you shop with us:</strong></p>
             <ul>
-              <li>Your name and phone number, and your email if you give it.</li>
+              <li>Your name and email address (you sign in with a code sent to it), and the phone number you give for delivery.</li>
               <li>Delivery details you enter at checkout: state, area, street address and instructions.</li>
               <li>Your orders, what you bought, from whom, and their payment, delivery and refund status.</li>
               <li>Messages you send to sellers through WakaTrade, and reviews you write.</li>
@@ -83,7 +83,7 @@ export function PrivacyPage() {
         id: 'rights',
         heading: 'Your rights',
         body: <>
-            <p>You can ask us to give you a copy of your personal data, correct it, delete it, or stop using it for a particular purpose. You can also object to how we use it, or withdraw consent you gave. Email {mail} from the email or phone number on your account, and we’ll respond as quickly as we can and within the time the law allows.</p>
+            <p>You can ask us to give you a copy of your personal data, correct it, delete it, or stop using it for a particular purpose. You can also object to how we use it, or withdraw consent you gave. Email {mail} from the email address on your account, and we’ll respond as quickly as we can and within the time the law allows.</p>
             <p>Some records, such as completed orders and payments, we must keep for legal reasons even if you close your account; we’ll tell you if that applies.</p>
             <p>You can stop WhatsApp order updates for future orders by unticking the option at checkout. If you’re unhappy with how we handle your data, you can complain to the Nigeria Data Protection Commission.</p>
           </>
@@ -96,7 +96,7 @@ export function PrivacyPage() {
       {
         id: 'security',
         heading: 'Security',
-        body: <p>We protect your data with encrypted connections, sign-in codes, limits on repeated attempts, and access only for staff who need it; staff actions on accounts and money are logged. No system is perfectly secure, so please keep your phone and sign-in codes to yourself. If we learn of a breach that puts you at risk, we’ll tell you and the regulator as the law requires.</p>
+        body: <p>We protect your data with encrypted connections, sign-in codes, limits on repeated attempts, and access only for staff who need it; staff actions on accounts and money are logged. No system is perfectly secure, so please keep your email account and sign-in codes to yourself. If we learn of a breach that puts you at risk, we’ll tell you and the regulator as the law requires.</p>
       },
       {
         id: 'children',

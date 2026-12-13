@@ -30,5 +30,9 @@ describe('Site settings', () => {
       `https://wa.me/${body.whatsappNumber}?text=Hi%20WakaTrade%2C%20I%20want%20to%20shop`,
     );
     expect(res.headers['cache-control']).toContain('max-age=300');
+    expect(
+      (res.body as { defaultCommissionPercent: number })
+        .defaultCommissionPercent,
+    ).toBeGreaterThan(0);
   });
 });

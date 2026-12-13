@@ -1,5 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
+import { EmailService } from './email.service';
 import { MessagingService } from './messaging.service';
 import {
   NotificationsService,
@@ -19,6 +22,8 @@ export class OrderNotifier {
     private readonly prisma: PrismaService,
     private readonly messaging: MessagingService,
     private readonly notifications: NotificationsService,
+    private readonly email: EmailService,
+    private readonly config: ConfigService<Env, true>,
   ) {}
 
   /** Sends only if the customer opted in to WhatsApp updates at checkout. */
@@ -41,8 +46,9 @@ export class OrderNotifier {
   }
 
   /**
-   * Every team member of the store with a phone number on file, by WhatsApp;
-   * with `inApp`, also a Seller Centre notification for every team member.
+   * Every team member of the store: by WhatsApp if they have a phone number on
+   * file, otherwise by email (sellers can sign up with just an email); with
+   * `inApp`, also a Seller Centre notification for every team member.
    */
   async merchant(merchantId: string, text: string, inApp?: InAppNotice) {
     if (inApp)
@@ -52,14 +58,26 @@ export class OrderNotifier {
       });
     try {
       const members = await this.prisma.merchantMember.findMany({
-        where: { merchantId, user: { phone: { not: null } } },
-        select: { user: { select: { phone: true } } },
+        where: { merchantId },
+        select: { user: { select: { phone: true, email: true, name: true } } },
       });
-      for (const m of members)
-        await this.messaging.sendWhatsApp(m.user.phone!, {
-          kind: 'text',
-          text,
-        });
+      const link = inApp?.link
+        ? `${this.config.get('WEB_URL', { infer: true })}${inApp.link}`
+        : null;
+      for (const m of members) {
+        if (m.user.phone)
+          await this.messaging.sendWhatsApp(m.user.phone, {
+            kind: 'text',
+            text,
+          });
+        else if (m.user.email)
+          await this.email.send({
+            to: m.user.email,
+            subject: inApp?.title ?? 'An update from WakaTrade',
+            kind: `store_alert:${inApp?.kind ?? 'update'}`.slice(0, 60),
+            text: `Hi ${m.user.name.split(' ')[0]},\n\n${text}${link ? `\n\nOpen it in Seller Centre:\n${link}` : ''}`,
+          });
+      }
     } catch (e) {
       this.logger.warn(
         `Merchant alert for ${merchantId} not sent: ${String(e)}`,

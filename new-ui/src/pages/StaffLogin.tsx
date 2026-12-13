@@ -7,7 +7,7 @@ import { useAuth, type User } from '../state/AuthStore';
 
 const home = (u: User) => u.roles.includes('ADMIN') ? '/admin' : '/merchant/overview';
 
-/** Email and password for merchants and WakaTrade staff (customers use their phone). */
+/** Email and password for sellers (Seller Centre) and WakaTrade staff. Customers use an email code instead. */
 export function StaffLogin() {
   const auth = useAuth();
   const navigate = useNavigate();
@@ -45,14 +45,14 @@ export function StaffLogin() {
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-soft text-brand-dark">
             <ShoppingBasketIcon className="h-5 w-5" aria-hidden="true" />
           </span>
-          <span className="text-lg font-semibold">WakaTrade staff</span>
+          <span className="text-lg font-semibold">WakaTrade Seller Centre</span>
         </div>
         <h1 className="mt-5 text-xl font-semibold tracking-tight">Sign in</h1>
-        <p className="mt-1 text-sm text-neutral-600">For Seller Centre and the admin portal. Customers sign in with their phone.</p>
+        <p className="mt-1 text-sm text-neutral-600">For sellers and the WakaTrade team. Shopping? <Link to="/account" className="font-medium text-brand-dark hover:underline">Sign in as a customer</Link>.</p>
         {auth.user && !staffSession &&
         <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">
             {isStaff ?
-          'You’re signed in with your phone. Seller Centre needs your email and password.' :
+          'You’re signed in as a customer. Seller Centre needs your email and password.' :
           'You’re signed in as a customer. Signing in here switches to your staff account.'}
           </p>
         }
@@ -69,7 +69,7 @@ export function StaffLogin() {
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
         <p className="mt-5 border-t border-line pt-4 text-center text-sm text-neutral-600">
-          New to WakaTrade? <Link to="/sell" className="font-medium text-brand-dark hover:underline">Apply to sell</Link>
+          New to WakaTrade? <Link to="/sell/start" className="font-medium text-brand-dark hover:underline">Start selling</Link>
         </p>
         {DEV_TOOLS &&
         <p className="mt-4 text-xs text-neutral-500">

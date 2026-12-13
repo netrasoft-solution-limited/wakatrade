@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
   UnprocessableEntityException,
@@ -14,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { buildPlan, planView, type MethodChoice } from './checkout.plan';
 import { commissionKobo, commissionRates } from './commission';
 import { allocate } from '../promotions/promotion-rules';
+import { normaliseNgMobile } from '../common/phone';
 import { PromotionsService } from '../promotions/promotions.service';
 
 /** How long stock is held while the customer pays (PRD §10.3, proposed defaults). */
@@ -38,6 +38,8 @@ export type PlaceOrderInput = {
   /** The total the customer saw and confirmed. */
   expectedTotalKobo: number;
   channel?: 'WEB' | 'WHATSAPP';
+  /** Delivery phone, any Nigerian format; defaults to the account's number. */
+  contactPhone?: string;
   /** A promotion code the customer entered at checkout. */
   promoCode?: string;
 };
@@ -140,8 +142,17 @@ export class CheckoutService {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },
     });
-    if (!user.phone || !user.phoneVerifiedAt)
-      throw new ForbiddenException('Verify your phone number before ordering');
+    // Customers sign in with email; the delivery phone is given at checkout
+    // (WhatsApp orders use the number they're chatting from).
+    const contactPhone = input.contactPhone
+      ? normaliseNgMobile(input.contactPhone)
+      : user.phone;
+    if (!contactPhone)
+      throw new BadRequestException({
+        code: 'PHONE_REQUIRED',
+        message:
+          'Enter a Nigerian mobile number for delivery, such as 0803 555 0142.',
+      });
 
     const { lines, plan, promoStatus } = await this.plan(
       cartId,
@@ -237,7 +248,7 @@ export class CheckoutService {
               channel: input.channel ?? 'WEB',
               customerId: userId,
               contactName: input.contactName.trim(),
-              contactPhone: user.phone!,
+              contactPhone,
               whatsappUpdates: input.whatsappUpdates,
               addressState: input.address.state,
               addressArea: input.address.area.trim(),

@@ -14,7 +14,9 @@ import {
 } from '@nestjs/common';
 import {
   IsEmail,
+  IsOptional,
   IsString,
+  Length,
   Matches,
   MaxLength,
   MinLength,
@@ -40,6 +42,17 @@ class EmailBody {
   @IsEmail()
   @MaxLength(254)
   email!: string;
+}
+
+class EmailSignInBody extends EmailBody {
+  @Matches(/^\d{6}$/)
+  code!: string;
+
+  /** For a new account: what to call them (otherwise asked at checkout). */
+  @IsOptional()
+  @IsString()
+  @Length(2, 80)
+  name?: string;
 }
 
 class ResetPasswordBody extends EmailBody {
@@ -151,6 +164,50 @@ export class AuthController {
       user: {
         ...(await this.users.profile(user.id)),
         sessionMethod: 'sms_otp',
+      },
+    };
+  }
+
+  /* ---------- Customers: email + a 6-digit code, every time ---------- */
+
+  /**
+   * Sends a sign-in code. New and existing customers alike: the answer is the
+   * same either way, so it can't be used to find out who has an account.
+   */
+  @Post('email/start')
+  @HttpCode(202)
+  async startEmail(@Body() body: EmailBody, @Req() req: Request) {
+    const email = body.email.trim().toLowerCase();
+    await this.emailCodes.send(
+      'sign_in',
+      `signin:${email}`,
+      email,
+      clientIp(req),
+    );
+    return { expiresInSeconds: 15 * 60 };
+  }
+
+  @Post('email/verify')
+  @HttpCode(200)
+  async verifyEmail(
+    @Body() body: EmailSignInBody,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const email = body.email.trim().toLowerCase();
+    await this.emailCodes.verify(
+      'sign_in',
+      `signin:${email}`,
+      email,
+      body.code,
+    );
+    const user = await this.users.customerForVerifiedEmail(email, body.name);
+    const session = await this.sessions.create(user.id, 'email_code', req);
+    this.sessions.setCookie(res, session.token, session.expiresAt);
+    return {
+      user: {
+        ...(await this.users.profile(user.id)),
+        sessionMethod: 'email_code',
       },
     };
   }

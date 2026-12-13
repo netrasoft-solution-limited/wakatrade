@@ -82,6 +82,12 @@ class PlaceOrderBody {
   @Length(2, 80)
   contactName!: string;
 
+  /** Delivery phone (Nigerian mobile, any format). Needed unless the account has one. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  contactPhone?: string;
+
   @ValidateNested()
   @Type(() => AddressDto)
   address!: AddressDto;

@@ -34,6 +34,35 @@ export class UsersService {
     return user;
   }
 
+  /**
+   * Finds the customer for an email that has just been proven with a code,
+   * creating them if new. Someone who already has the email (a seller, say)
+   * also becomes a customer, so they can shop with the same account.
+   */
+  async customerForVerifiedEmail(email: string, name?: string) {
+    const now = new Date();
+    const user = await this.prisma.user.upsert({
+      where: { email },
+      create: {
+        email,
+        name: name?.trim().slice(0, 80) || 'WakaTrade customer',
+        emailVerifiedAt: now,
+      },
+      update: {},
+    });
+    await this.prisma.$transaction([
+      this.prisma.user.updateMany({
+        where: { id: user.id, emailVerifiedAt: null },
+        data: { emailVerifiedAt: now },
+      }),
+      this.prisma.userRole.createMany({
+        data: [{ userId: user.id, role: 'CUSTOMER' }],
+        skipDuplicates: true,
+      }),
+    ]);
+    return user;
+  }
+
   async profile(userId: string) {
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: userId },

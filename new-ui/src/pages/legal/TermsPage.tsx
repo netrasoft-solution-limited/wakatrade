@@ -26,7 +26,7 @@ export function TermsPage() {
         heading: 'Your account',
         body: <ul>
             <li>You must be 18 or older and give accurate details.</li>
-            <li>You sign in with a code sent to your WhatsApp or phone, or, for sellers, with an email and password. Keep these to yourself; you’re responsible for what happens on your account.</li>
+            <li>Shoppers sign in with a code sent to their email; sellers sign in to Seller Centre with an email and password. Keep these to yourself; you’re responsible for what happens on your account.</li>
             <li>We may suspend or close accounts used for fraud, abuse or breaking these terms.</li>
           </ul>
       },

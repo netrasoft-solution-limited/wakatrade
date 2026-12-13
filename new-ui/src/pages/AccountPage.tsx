@@ -39,7 +39,7 @@ export function AccountPage() {
         <div className="mx-auto max-w-md rounded border border-neutral-200 p-6">
             <h1 className="text-2xl font-medium">Sign in</h1>
             <div className="mt-4">
-              <CustomerSignIn intro="Sign in with your phone number to see your orders. No password needed." />
+              <CustomerSignIn intro="Sign in with your email to see your orders. We’ll send you a code; no password needed." />
             </div>
             <p className="mt-6 border-t border-neutral-100 pt-4 text-sm text-neutral-600">
               Selling on WakaTrade or on the team? <Link to="/staff/login" className="font-medium underline">Staff sign-in</Link>
