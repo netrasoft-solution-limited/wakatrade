@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SessionService, type AuthUser } from '../auth/session.service';
-import { membershipFor, requireOwner } from '../auth/store-access';
+import { membershipFor, requireOwner, storeFor } from '../auth/store-access';
 import {
   DUMMY_PASSWORD_HASH,
   hashPassword,
@@ -237,6 +237,40 @@ export class StoreSettingsService {
   }
 
   /* ---------- Team ---------- */
+
+  /**
+   * What a new store still has to do before it can sell and be paid: each
+   * step links to where it's done. `done` once everything is ticked.
+   */
+  async setup(user: AuthUser, slug?: string) {
+    const store = await storeFor(this.prisma, user, slug);
+    const [m, products, live, rates] = await Promise.all([
+      this.prisma.merchant.findUniqueOrThrow({ where: { id: store.id } }),
+      this.prisma.product.count({
+        where: { merchantId: store.id, status: { not: 'ARCHIVED' } },
+      }),
+      this.prisma.product.count({
+        where: { merchantId: store.id, status: 'PUBLISHED' },
+      }),
+      this.prisma.deliveryRate.count({ where: { merchantId: store.id } }),
+    ]);
+    const steps = [
+      { id: 'approved', done: m.status === 'APPROVED', link: '/sell/start' },
+      { id: 'product', done: products > 0, link: '/merchant/products/new' },
+      {
+        id: 'delivery',
+        done: rates > 0 || !!m.pickupAddress,
+        link: '/merchant/settings?tab=delivery',
+      },
+      {
+        id: 'payout',
+        done: !!m.payoutVerifiedAt,
+        link: '/merchant/settings?tab=payouts',
+      },
+      { id: 'live', done: live > 0, link: '/merchant/products' },
+    ];
+    return { steps, done: steps.every((x) => x.done) };
+  }
 
   async invite(
     user: AuthUser,

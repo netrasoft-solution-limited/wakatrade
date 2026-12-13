@@ -16,10 +16,13 @@ import { PortalSidebar } from '../components/portal/PortalSidebar';
 import { FulfilmentPill } from '../components/merchant/OrderBadges';
 import { SalesChart, type SalesDay } from '../components/merchant/SalesChart';
 import { LoadProblem } from '../components/storefront/LoadState';
+import { SetupChecklist } from '../components/merchant/SetupChecklist';
 import type { FulfilmentStatus } from '../data/merchantOrders';
 import { useApi } from '../hooks/useApi';
 import { formatRemaining, timeAgo, useNow } from '../hooks/useNow';
 import { formatNaira } from '../lib/format';
+import { whatsappShare } from '../hooks/useShopperState';
+import { useAuth } from '../state/AuthStore';
 
 type Period = 'today' | '7d' | '30d';
 
@@ -54,6 +57,7 @@ const n = (kobo: number) => formatNaira(kobo / 100);
 /** Seller Centre home: what needs doing now, then how the store is selling. */
 export function MerchantOverview() {
   const [period, setPeriod] = useState<Period>('7d');
+  const store = useAuth().user?.merchants[0];
   const res = useApi<Overview>(`/merchant/overview?period=${period}`);
   const now = useNow(60_000);
   const o = res.data;
@@ -69,6 +73,12 @@ export function MerchantOverview() {
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">{o?.store.name ?? 'Store overview'}</h1>
               <p className="mt-1 text-sm text-neutral-600">What needs your attention, and how your store is selling.</p>
+              {store?.status === 'APPROVED' &&
+              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                  <Link to={`/store/${store.slug}`} className="font-medium text-brand-dark hover:underline">View your store</Link>
+                  <a href={whatsappShare(`Shop ${store.name} on WakaTrade:`, `${window.location.origin}/store/${store.slug}`)} target="_blank" rel="noopener noreferrer" className="font-medium text-[#128C4B] hover:underline">Share on WhatsApp</a>
+                </p>
+              }
             </div>
             <div role="tablist" aria-label="Period" className="flex gap-1 rounded-lg bg-white p-1 ring-1 ring-line">
               {PERIODS.map((p) =>
@@ -84,6 +94,7 @@ export function MerchantOverview() {
               )}
             </div>
           </div>
+          <SetupChecklist />
 
           {res.error ?
           <div className="mt-6"><LoadProblem error={res.error} onRetry={() => void res.reload()} /></div> :

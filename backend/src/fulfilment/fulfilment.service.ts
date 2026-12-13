@@ -539,6 +539,63 @@ export class FulfilmentService {
     return ref;
   }
 
+  /**
+   * The customer cancels their part of a paid order from one store, while that
+   * store hasn't accepted it yet: full refund, stock back on sale, no commission.
+   */
+  async cancelByCustomer(customerId: string, subRef: string) {
+    const notices: Notice[] = [];
+    const head = await this.prisma.merchantOrder.findUnique({
+      where: { ref: subRef },
+      select: {
+        id: true,
+        orderId: true,
+        order: { select: { customerId: true } },
+      },
+    });
+    if (!head || head.order.customerId !== customerId)
+      throw new NotFoundException('Order not found');
+    await this.prisma.$transaction(async (tx) => {
+      const mo = await this.lock(tx, head.orderId, head.id);
+      const order = await tx.order.findUniqueOrThrow({
+        where: { id: mo.orderId },
+      });
+      if (mo.fulfilmentStatus !== 'PENDING_ACCEPTANCE' || !order.paidAt)
+        throw new ConflictException({
+          code: 'CANNOT_CANCEL',
+          message:
+            mo.fulfilmentStatus === 'PENDING_ACCEPTANCE'
+              ? 'This order isn’t paid yet, so there’s nothing to cancel; it lapses if you don’t pay.'
+              : 'The seller has already accepted this order, so it can’t be cancelled here. Use “Get help with this order” instead.',
+        });
+      const { refundKobo } = await this.close(tx, mo, {
+        to: 'CANCELLED',
+        reason: 'customer_cancelled',
+        actor: { actorType: 'CUSTOMER', actorId: customerId },
+        restock: true,
+        eventNote: 'Cancelled by the customer before the store accepted it',
+      });
+      notices.push(
+        () =>
+          this.notify.customer(
+            mo.orderId,
+            `You cancelled ${mo.ref} from ${mo.merchant.name}.${refundKobo ? ` A refund of ${naira(refundKobo)} to your original payment method has been started; we’ll message you when it’s sent.` : ''}`,
+          ),
+        () =>
+          this.notify.merchant(
+            mo.merchantId,
+            `The customer cancelled order ${mo.ref} before you accepted it. Nothing to do; they’re being refunded.`,
+            {
+              kind: 'order_cancelled',
+              title: `${mo.ref} cancelled by the customer`,
+              link: `/merchant/orders/${mo.ref}`,
+            },
+          ),
+      );
+    });
+    for (const n of notices) await n();
+  }
+
   /** Locks the parent order, then the sub-order (always in that order, like payments do). */
   private async lock(tx: Tx, orderId: string, id: string) {
     await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId}::uuid FOR UPDATE`;

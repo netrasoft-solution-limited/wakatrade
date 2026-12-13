@@ -19,6 +19,17 @@ import { PrismaService } from '../prisma/prisma.service';
 export const MAX_OPEN_CASES = 10;
 export const MAX_NEW_CASES_PER_DAY = 10;
 
+export type CustomerProblem =
+  'not_received' | 'wrong_item' | 'damaged' | 'refund' | 'payment' | 'other';
+export const PROBLEM_LABEL: Record<CustomerProblem, string> = {
+  not_received: 'Order not received',
+  wrong_item: 'Wrong item',
+  damaged: 'Damaged or faulty item',
+  refund: 'Question about a refund',
+  payment: 'Payment problem',
+  other: 'Something else',
+};
+
 export const TOPIC_LABEL: Record<SupportTopic, string> = {
   ORDERS: 'Orders and delivery',
   PAYMENTS: 'Payments and payouts',
@@ -30,6 +41,7 @@ export const TOPIC_LABEL: Record<SupportTopic, string> = {
 
 const caseInclude = {
   merchant: { select: { id: true, slug: true, name: true, status: true } },
+  customer: { select: { id: true, name: true, email: true } },
   openedBy: { select: { name: true, email: true } },
   merchantOrder: {
     select: {
@@ -202,8 +214,8 @@ export class SupportService {
     await this.alertSupportTeam(
       updated,
       c.status === 'RESOLVED'
-        ? `${c.merchant.name} reopened a case`
-        : `${c.merchant.name} replied`,
+        ? `${c.merchant?.name ?? 'The store'} reopened a case`
+        : `${c.merchant?.name ?? 'The store'} replied`,
       text,
     );
     return this.view(updated, 'store');
@@ -234,6 +246,7 @@ export class SupportService {
         take: 200,
         include: {
           merchant: { select: { name: true, slug: true } },
+          customer: { select: { name: true } },
           merchantOrder: { select: { ref: true } },
           _count: { select: { messages: true } },
         },
@@ -251,6 +264,8 @@ export class SupportService {
       items: rows.map((c) => ({
         ref: c.ref,
         store: c.merchant,
+        /** Set for a customer's case (then `store` is null). */
+        customer: c.customer ? { name: c.customer.name } : null,
         topic: c.topic,
         topicLabel: TOPIC_LABEL[c.topic],
         subject: c.subject,
@@ -293,17 +308,20 @@ export class SupportService {
         },
       }),
     ]);
-    const link = `/merchant/help/cases/${c.ref}`;
-    await this.notifications.toStore(c.merchantId, {
-      kind: 'support_reply',
-      title: `WakaTrade support replied: ${c.subject}`,
-      body: text,
-      link,
-    });
+    const link = c.merchantId
+      ? `/merchant/help/cases/${c.ref}`
+      : `/help/${c.ref}`;
+    if (c.merchantId)
+      await this.notifications.toStore(c.merchantId, {
+        kind: 'support_reply',
+        title: `WakaTrade support replied: ${c.subject}`,
+        body: text,
+        link,
+      });
     await this.mail(
       c.openedBy.email,
       `WakaTrade support replied to your case ${c.ref}`,
-      `${c.openedBy.name ? `Hello ${firstName(c.openedBy.name)},\n\n` : ''}WakaTrade support replied to “${c.subject}” (${c.ref}):\n\n${text}\n\nReply or mark it solved in the Seller Centre:\n${this.webUrl()}${link}`,
+      `${c.openedBy.name ? `Hello ${firstName(c.openedBy.name)},\n\n` : ''}WakaTrade support replied to “${c.subject}” (${c.ref}):\n\n${text}\n\n${c.merchantId ? 'Reply or mark it solved in the Seller Centre' : 'Reply or mark it solved on WakaTrade'}:\n${this.webUrl()}${link}`,
       'support_reply',
     );
     return this.view(await this.find(ref), 'staff');
@@ -333,24 +351,141 @@ export class SupportService {
         },
       }),
     ]);
-    await this.notifications.toStore(c.merchantId, {
-      kind: 'support_resolved',
-      title: `Case resolved: ${c.subject}`,
-      body: `${note}\n\nIf it isn’t sorted, reply to the case and it opens again.`,
-      link: `/merchant/help/cases/${c.ref}`,
-    });
+    if (c.merchantId)
+      await this.notifications.toStore(c.merchantId, {
+        kind: 'support_resolved',
+        title: `Case resolved: ${c.subject}`,
+        body: `${note}\n\nIf it isn’t sorted, reply to the case and it opens again.`,
+        link: `/merchant/help/cases/${c.ref}`,
+      });
+    else
+      await this.mail(
+        c.openedBy.email,
+        `Your WakaTrade case ${c.ref} is resolved`,
+        `${c.openedBy.name ? `Hello ${firstName(c.openedBy.name)},\n\n` : ''}We’ve resolved “${c.subject}” (${c.ref}): ${note}\n\nIf it isn’t sorted, reply on WakaTrade and it opens again:\n${this.webUrl()}/help/${c.ref}`,
+        'support_resolved',
+      );
     return this.view(await this.find(ref), 'staff');
+  }
+
+  // ── Customers ───────────────────────────────────────────────────────────
+
+  /** "Get help with this order": a case about one of the customer's orders. */
+  async openForCustomer(
+    user: AuthUser,
+    input: { orderRef: string; problem: CustomerProblem; body: string },
+  ) {
+    const ref = input.orderRef.trim().toUpperCase();
+    const mo = await this.prisma.merchantOrder.findFirst({
+      where: {
+        OR: [{ ref }, { order: { ref } }],
+        order: { customerId: user.id },
+      },
+      orderBy: { ref: 'asc' },
+      select: { id: true, ref: true, merchant: { select: { name: true } } },
+    });
+    if (!mo) throw new NotFoundException('Order not found');
+    const open = await this.prisma.supportCase.count({
+      where: { customerId: user.id, status: { not: 'RESOLVED' } },
+    });
+    if (open >= 5)
+      throw new HttpException(
+        {
+          code: 'TOO_MANY_OPEN_CASES',
+          message:
+            'You have 5 open requests. Add to one of them and we’ll pick it up.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    let created: CaseRow | null = null;
+    for (let attempt = 0; !created; attempt++) {
+      try {
+        created = await this.prisma.supportCase.create({
+          data: {
+            ref: supportRef(),
+            customerId: user.id,
+            openedById: user.id,
+            topic: input.problem === 'payment' ? 'PAYMENTS' : 'ORDERS',
+            subject:
+              `${PROBLEM_LABEL[input.problem]} · ${mo.ref} (${mo.merchant.name})`.slice(
+                0,
+                120,
+              ),
+            merchantOrderId: mo.id,
+            messages: {
+              create: { authorId: user.id, fromStaff: false, body: input.body },
+            },
+          },
+          include: caseInclude,
+        });
+      } catch (e) {
+        if (attempt >= 3 || (e as { code?: string }).code !== 'P2002') throw e;
+      }
+    }
+    await this.alertSupportTeam(created, 'New customer request', input.body);
+    return this.view(created, 'customer');
+  }
+
+  async listForCustomer(customerId: string) {
+    const rows = await this.prisma.supportCase.findMany({
+      where: { customerId },
+      orderBy: { lastMessageAt: 'desc' },
+      take: 50,
+      include: { merchantOrder: { select: { ref: true } } },
+    });
+    return rows.map((c) => ({
+      ref: c.ref,
+      subject: c.subject,
+      status: c.status,
+      orderRef: c.merchantOrder?.ref ?? null,
+      lastMessageAt: c.lastMessageAt,
+    }));
+  }
+
+  async detailForCustomer(customerId: string, ref: string) {
+    return this.view(await this.find(ref, undefined, customerId), 'customer');
+  }
+
+  async customerReply(user: AuthUser, ref: string, text: string) {
+    const c = await this.find(ref, undefined, user.id);
+    await this.prisma.$transaction([
+      this.prisma.supportMessage.create({
+        data: { caseId: c.id, authorId: user.id, fromStaff: false, body: text },
+      }),
+      this.prisma.supportCase.update({
+        where: { id: c.id },
+        data: {
+          status: 'OPEN',
+          lastMessageAt: new Date(),
+          resolvedAt: null,
+          resolutionNote: null,
+        },
+      }),
+    ]);
+    const updated = await this.find(ref, undefined, user.id);
+    await this.alertSupportTeam(
+      updated,
+      c.status === 'RESOLVED'
+        ? 'A customer reopened a request'
+        : 'A customer replied',
+      text,
+    );
+    return this.view(updated, 'customer');
   }
 
   // ── Helpers ─────────────────────────────────────────────────────────────
 
-  private async find(ref: string, merchantId?: string) {
+  private async find(ref: string, merchantId?: string, customerId?: string) {
     const c = await this.prisma.supportCase.findUnique({
       where: { ref },
       include: caseInclude,
     });
     // Another store's case looks exactly like a missing one.
-    if (!c || (merchantId && c.merchantId !== merchantId))
+    if (
+      !c ||
+      (merchantId && c.merchantId !== merchantId) ||
+      (customerId && c.customerId !== customerId)
+    )
       throw new NotFoundException('Case not found');
     return c;
   }
@@ -372,7 +507,8 @@ export class SupportService {
     return mo.id;
   }
 
-  private view(c: CaseRow, side: 'store' | 'staff') {
+  private view(c: CaseRow, side: 'store' | 'customer' | 'staff') {
+    const who = c.merchant?.name ?? 'customer';
     return {
       ref: c.ref,
       topic: c.topic,
@@ -395,11 +531,20 @@ export class SupportService {
         : null,
       ...(side === 'staff'
         ? {
-            store: {
-              slug: c.merchant.slug,
-              name: c.merchant.name,
-              status: c.merchant.status,
-            },
+            store: c.merchant
+              ? {
+                  slug: c.merchant.slug,
+                  name: c.merchant.name,
+                  status: c.merchant.status,
+                }
+              : null,
+            customer: c.customer
+              ? {
+                  id: c.customer.id,
+                  name: c.customer.name,
+                  email: c.customer.email,
+                }
+              : null,
           }
         : {}),
       messages: c.messages.map((m) => ({
@@ -407,12 +552,12 @@ export class SupportService {
         fromStaff: m.fromStaff,
         // Stores see "Ada · WakaTrade support"; support sees the full name.
         author: m.fromStaff
-          ? side === 'store'
-            ? `${firstName(m.author.name)} · WakaTrade support`
-            : m.author.name
-          : side === 'store'
+          ? side === 'staff'
             ? m.author.name
-            : `${m.author.name} · ${c.merchant.name}`,
+            : `${firstName(m.author.name)} · WakaTrade support`
+          : side === 'staff'
+            ? `${m.author.name} · ${who}`
+            : m.author.name,
         body: m.body,
         at: m.createdAt,
       })),
@@ -429,7 +574,7 @@ export class SupportService {
     await this.mail(
       to,
       `[${c.ref}] ${headline}: ${c.subject}`,
-      `${headline} — ${TOPIC_LABEL[c.topic]}${c.merchantOrder ? ` · order ${c.merchantOrder.ref}` : ''}\n\n${text}\n\nAnswer it in the admin portal:\n${this.webUrl()}/admin/support/${c.ref}`,
+      `${headline} — ${c.merchant ? TOPIC_LABEL[c.topic] : 'Customer'}${c.merchantOrder ? ` · order ${c.merchantOrder.ref}` : ''}\n\n${text}\n\nAnswer it in the admin portal:\n${this.webUrl()}/admin/support/${c.ref}`,
       'support_case',
     );
   }

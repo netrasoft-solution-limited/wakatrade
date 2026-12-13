@@ -49,6 +49,7 @@ model User {
   handovers       SupportHandover[]   @relation("HandoverCustomer")
   handled         SupportHandover[]   @relation("HandoverResolver")
   supportCases    SupportCase[]       @relation("SupportCaseOpener")
+  customerCases   SupportCase[]       @relation("SupportCaseCustomer")
   supportMessages SupportMessage[]
 }
 
@@ -1033,12 +1034,16 @@ enum SupportCaseStatus {
   RESOLVED
 }
 
-/// A store's question or problem for WakaTrade (Seller Centre → Help).
+/// A question or problem for WakaTrade: from a store (Seller Centre → Help) or
+/// from a customer about their order ("Get help with this order"). Exactly one
+/// of merchantId and customerId is set.
 model SupportCase {
   id              String            @id @default(uuid()) @db.Uuid
   /// e.g. SC-261212-K7Q2
   ref             String            @unique
-  merchantId      String            @db.Uuid
+  merchantId      String?           @db.Uuid
+  /// Set for a customer's case.
+  customerId      String?           @db.Uuid
   openedById      String            @db.Uuid
   topic           SupportTopic
   subject         String
@@ -1050,12 +1055,14 @@ model SupportCase {
   resolutionNote  String?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
-  merchant        Merchant          @relation(fields: [merchantId], references: [id])
+  merchant        Merchant?         @relation(fields: [merchantId], references: [id])
+  customer        User?             @relation("SupportCaseCustomer", fields: [customerId], references: [id])
   openedBy        User              @relation("SupportCaseOpener", fields: [openedById], references: [id])
   merchantOrder   MerchantOrder?    @relation(fields: [merchantOrderId], references: [id])
   messages        SupportMessage[]
 
   @@index([merchantId, lastMessageAt])
+  @@index([customerId, lastMessageAt])
   @@index([status, lastMessageAt])
 }
 

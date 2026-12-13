@@ -103,6 +103,33 @@ class NoteBody {
   note?: string;
 }
 
+class CustomerCancelBody {
+  /** The store's part of the order, e.g. WT-261212-K7Q2M9-A. */
+  @Matches(/^WT-\d{6}-[A-Z0-9]{4,8}-[A-Z]$/)
+  subRef!: string;
+}
+
+/** Customers: cancel a store's part of a paid order before the store accepts it. */
+@Controller('orders')
+@UseGuards(AuthGuard)
+@Roles('CUSTOMER')
+export class CustomerOrderActionsController {
+  constructor(private readonly fulfilment: FulfilmentService) {}
+
+  @Post(':ref/cancel')
+  @HttpCode(200)
+  async cancel(
+    @CurrentUser() user: AuthUser,
+    @Param('ref') ref: string,
+    @Body() b: CustomerCancelBody,
+  ) {
+    if (!b.subRef.startsWith(`${ref}-`))
+      throw new BadRequestException('That part isn’t from this order.');
+    await this.fulfilment.cancelByCustomer(user.id, b.subRef);
+    return { cancelled: b.subRef };
+  }
+}
+
 /** Seller Centre order handling (PRD §8.4). Merchants see only their own stores' sub-orders. */
 @Controller('merchant/orders')
 @UseGuards(AuthGuard)
@@ -205,6 +232,7 @@ function checkRef(ref: string) {
 @Module({
   controllers: [
     FulfilmentController,
+    CustomerOrderActionsController,
     MerchantFinanceController,
     MerchantOverviewController,
     MerchantCustomersController,

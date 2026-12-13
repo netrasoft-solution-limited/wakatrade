@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { MerchantStatusBanner } from './components/merchant/MerchantStatusBanner';
 import { StaffGate } from './components/portal/StaffGate';
@@ -5,52 +6,60 @@ import { AccountPage } from './pages/AccountPage';
 import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { CustomerOrderPage } from './pages/CustomerOrderPage';
-import { MerchantFinance } from './pages/MerchantFinance';
-import { MerchantOrderDetail } from './pages/MerchantOrderDetail';
-import { MerchantOrders } from './pages/MerchantOrders';
-import { MerchantAnalytics } from './pages/MerchantAnalytics';
-import { MerchantCustomerDetail } from './pages/MerchantCustomerDetail';
-import { MerchantCustomers } from './pages/MerchantCustomers';
-import { MerchantMessages } from './pages/MerchantMessages';
-import { MerchantNotifications } from './pages/MerchantNotifications';
-import { MerchantOverview } from './pages/MerchantOverview';
-import { MerchantReviews } from './pages/MerchantReviews';
-import { MerchantPromotions } from './pages/MerchantPromotions';
-import { MerchantHelp } from './pages/MerchantHelp';
-import { MerchantSupportCase } from './pages/MerchantSupportCase';
-import { AdminSupport, AdminSupportCase } from './pages/admin/AdminSupport';
-import { AdminTeam } from './pages/admin/AdminTeam';
-import { AdminChat, AdminChats } from './pages/admin/AdminChats';
-import { AdminRefunds } from './pages/admin/AdminRefunds';
-import { AdminOrder, AdminOrders } from './pages/admin/AdminOrders';
-import { AdminPayments } from './pages/admin/AdminPayments';
-import { AdminCommission } from './pages/admin/AdminCommission';
-import { AdminPayouts } from './pages/admin/AdminPayouts';
-import { AdminCustomer, AdminCustomers } from './pages/admin/AdminCustomers';
-import { MerchantSettings } from './pages/MerchantSettings';
-import { MerchantShipments } from './pages/MerchantShipments';
-import { StaffInviteAccept } from './pages/StaffInviteAccept';
-import { MerchantProductEditor } from './pages/MerchantProductEditor';
-import { MerchantProducts } from './pages/MerchantProducts';
 import { ProductPage } from './pages/ProductPage';
 import { SearchPage } from './pages/SearchPage';
-import { SellerLanding } from './pages/seller/SellerLanding';
-import { SellerSignup } from './pages/seller/SellerSignup';
-import { StaffLogin } from './pages/StaffLogin';
-import { StaffResetPassword } from './pages/StaffResetPassword';
 import { Storefront } from './pages/Storefront';
-import { AdminAudit } from './pages/admin/AdminAudit';
-import { AdminMerchantReview } from './pages/admin/AdminMerchantReview';
-import { AdminMerchants } from './pages/admin/AdminMerchants';
-import { AdminModeration } from './pages/admin/AdminModeration';
-import { AdminReviews } from './pages/admin/AdminReviews';
-import { AdminReview } from './pages/admin/AdminReview';
 import { AuthProvider, useAuth } from './state/AuthStore';
 import { RouteTitle } from './components/RouteTitle';
-import { PrivacyPage } from './pages/legal/PrivacyPage';
-import { TermsPage } from './pages/legal/TermsPage';
+import { StorePage } from './pages/StorePage';
+import { CustomerHelpCase } from './pages/CustomerHelpCase';
 import { CartProvider } from './state/CartStore';
 import { MerchantProductsProvider } from './state/MerchantProductsStore';
+
+// Seller Centre, admin and seller sign-up load only when opened, so shoppers download less.
+const MerchantFinance = lazy(() => import('./pages/MerchantFinance').then((m) => ({ default: m.MerchantFinance })));
+const MerchantOrderDetail = lazy(() => import('./pages/MerchantOrderDetail').then((m) => ({ default: m.MerchantOrderDetail })));
+const MerchantOrders = lazy(() => import('./pages/MerchantOrders').then((m) => ({ default: m.MerchantOrders })));
+const MerchantAnalytics = lazy(() => import('./pages/MerchantAnalytics').then((m) => ({ default: m.MerchantAnalytics })));
+const MerchantCustomerDetail = lazy(() => import('./pages/MerchantCustomerDetail').then((m) => ({ default: m.MerchantCustomerDetail })));
+const MerchantCustomers = lazy(() => import('./pages/MerchantCustomers').then((m) => ({ default: m.MerchantCustomers })));
+const MerchantMessages = lazy(() => import('./pages/MerchantMessages').then((m) => ({ default: m.MerchantMessages })));
+const MerchantNotifications = lazy(() => import('./pages/MerchantNotifications').then((m) => ({ default: m.MerchantNotifications })));
+const MerchantOverview = lazy(() => import('./pages/MerchantOverview').then((m) => ({ default: m.MerchantOverview })));
+const MerchantReviews = lazy(() => import('./pages/MerchantReviews').then((m) => ({ default: m.MerchantReviews })));
+const MerchantPromotions = lazy(() => import('./pages/MerchantPromotions').then((m) => ({ default: m.MerchantPromotions })));
+const MerchantHelp = lazy(() => import('./pages/MerchantHelp').then((m) => ({ default: m.MerchantHelp })));
+const MerchantSupportCase = lazy(() => import('./pages/MerchantSupportCase').then((m) => ({ default: m.MerchantSupportCase })));
+const AdminSupport = lazy(() => import('./pages/admin/AdminSupport').then((m) => ({ default: m.AdminSupport })));
+const AdminSupportCase = lazy(() => import('./pages/admin/AdminSupport').then((m) => ({ default: m.AdminSupportCase })));
+const AdminTeam = lazy(() => import('./pages/admin/AdminTeam').then((m) => ({ default: m.AdminTeam })));
+const AdminChat = lazy(() => import('./pages/admin/AdminChats').then((m) => ({ default: m.AdminChat })));
+const AdminChats = lazy(() => import('./pages/admin/AdminChats').then((m) => ({ default: m.AdminChats })));
+const AdminRefunds = lazy(() => import('./pages/admin/AdminRefunds').then((m) => ({ default: m.AdminRefunds })));
+const AdminOrder = lazy(() => import('./pages/admin/AdminOrders').then((m) => ({ default: m.AdminOrder })));
+const AdminOrders = lazy(() => import('./pages/admin/AdminOrders').then((m) => ({ default: m.AdminOrders })));
+const AdminPayments = lazy(() => import('./pages/admin/AdminPayments').then((m) => ({ default: m.AdminPayments })));
+const AdminCommission = lazy(() => import('./pages/admin/AdminCommission').then((m) => ({ default: m.AdminCommission })));
+const AdminPayouts = lazy(() => import('./pages/admin/AdminPayouts').then((m) => ({ default: m.AdminPayouts })));
+const AdminCustomer = lazy(() => import('./pages/admin/AdminCustomers').then((m) => ({ default: m.AdminCustomer })));
+const AdminCustomers = lazy(() => import('./pages/admin/AdminCustomers').then((m) => ({ default: m.AdminCustomers })));
+const MerchantSettings = lazy(() => import('./pages/MerchantSettings').then((m) => ({ default: m.MerchantSettings })));
+const MerchantShipments = lazy(() => import('./pages/MerchantShipments').then((m) => ({ default: m.MerchantShipments })));
+const StaffInviteAccept = lazy(() => import('./pages/StaffInviteAccept').then((m) => ({ default: m.StaffInviteAccept })));
+const MerchantProductEditor = lazy(() => import('./pages/MerchantProductEditor').then((m) => ({ default: m.MerchantProductEditor })));
+const MerchantProducts = lazy(() => import('./pages/MerchantProducts').then((m) => ({ default: m.MerchantProducts })));
+const SellerLanding = lazy(() => import('./pages/seller/SellerLanding').then((m) => ({ default: m.SellerLanding })));
+const SellerSignup = lazy(() => import('./pages/seller/SellerSignup').then((m) => ({ default: m.SellerSignup })));
+const StaffLogin = lazy(() => import('./pages/StaffLogin').then((m) => ({ default: m.StaffLogin })));
+const StaffResetPassword = lazy(() => import('./pages/StaffResetPassword').then((m) => ({ default: m.StaffResetPassword })));
+const AdminAudit = lazy(() => import('./pages/admin/AdminAudit').then((m) => ({ default: m.AdminAudit })));
+const AdminMerchantReview = lazy(() => import('./pages/admin/AdminMerchantReview').then((m) => ({ default: m.AdminMerchantReview })));
+const AdminMerchants = lazy(() => import('./pages/admin/AdminMerchants').then((m) => ({ default: m.AdminMerchants })));
+const AdminModeration = lazy(() => import('./pages/admin/AdminModeration').then((m) => ({ default: m.AdminModeration })));
+const AdminReviews = lazy(() => import('./pages/admin/AdminReviews').then((m) => ({ default: m.AdminReviews })));
+const AdminReview = lazy(() => import('./pages/admin/AdminReview').then((m) => ({ default: m.AdminReview })));
+const PrivacyPage = lazy(() => import('./pages/legal/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
+const TermsPage = lazy(() => import('./pages/legal/TermsPage').then((m) => ({ default: m.TermsPage })));
 
 /** Seller Centre: merchants only; listings are loaded once for the products screens. */
 function MerchantArea() {
@@ -88,6 +97,7 @@ export function App() {
       <RouteTitle />
       <AuthProvider>
         <CartProvider>
+          <Suspense fallback={<div className="flex min-h-screen items-center justify-center font-sans text-sm text-neutral-600" aria-busy="true">Loading…</div>}>
           <Routes>
             <Route path="/" element={<Storefront />} />
             <Route path="/search" element={<SearchPage />} />
@@ -150,10 +160,13 @@ export function App() {
               </Route>
             </Route>
 
+            <Route path="/store/:slug" element={<StorePage />} />
+            <Route path="/help/:ref" element={<CustomerHelpCase />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </CartProvider>
       </AuthProvider>
     </BrowserRouter>);

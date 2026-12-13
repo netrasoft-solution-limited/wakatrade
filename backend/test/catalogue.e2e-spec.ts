@@ -222,6 +222,17 @@ describe('Catalogue API', () => {
       verified: true,
       pickupAddress: 'Shop 14, Bodija Market, Ibadan',
     });
+    const body = store.body as {
+      listings: number;
+      since: string | null;
+      rating: { average: number; count: number } | null;
+    };
+    expect(body.listings).toBeGreaterThan(0);
+    expect(body.since).not.toBeNull();
+    if (body.rating) {
+      expect(body.rating.average).toBeGreaterThanOrEqual(1);
+      expect(body.rating.average).toBeLessThanOrEqual(5);
+    }
     const products = (
       await api()
         .get('/api/v1/stores/iya-basira-provisions/products')

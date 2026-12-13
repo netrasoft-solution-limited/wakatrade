@@ -6,6 +6,8 @@ const TITLES: [RegExp, string][] = [
 [/^\/$/, 'WakaTrade — shop from verified Nigerian sellers'],
 [/^\/search/, 'Search'],
 [/^\/product\//, 'Product'],
+[/^\/store\//, 'Store'],
+[/^\/help\//, 'Help request'],
 [/^\/cart/, 'Your cart'],
 [/^\/checkout/, 'Checkout'],
 [/^\/orders\//, 'Your order'],

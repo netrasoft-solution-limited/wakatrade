@@ -15,7 +15,7 @@ export const SUPPORT_TOPICS: {id: SupportTopic;label: string;}[] = [
 /** Status wording for each side: the store waits on us when OPEN; support waits on the store when ANSWERED. */
 export const CASE_STATUS: Record<CaseStatus, {store: string;staff: string;tone: Tone;}> = {
   OPEN: { store: 'Waiting for WakaTrade', staff: 'Needs reply', tone: 'amber' },
-  ANSWERED: { store: 'WakaTrade replied', staff: 'Waiting for store', tone: 'green' },
+  ANSWERED: { store: 'WakaTrade replied', staff: 'Waiting for their reply', tone: 'green' },
   RESOLVED: { store: 'Solved', staff: 'Resolved', tone: 'neutral' }
 };
 
@@ -42,6 +42,7 @@ export type CaseDetail = {
   resolutionNote: string | null;
   openedBy: string;
   order: {ref: string;fulfilmentStatus: string;deliveryStatus: string | null;paymentStatus: string;placedAt: string;} | null;
-  store?: {slug: string;name: string;status: string;};
+  store?: {slug: string;name: string;status: string;} | null;
+  customer?: {id: string;name: string;email: string | null;} | null;
   messages: {id: string;fromStaff: boolean;author: string;body: string;at: string;}[];
 };

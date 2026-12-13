@@ -7,6 +7,7 @@ import { CustomerSignIn } from '../components/storefront/CustomerSignIn';
 import { StoreLayout } from '../components/storefront/StoreLayout';
 import { formatNaira } from '../lib/format';
 import { api, ApiError, errorMessage, naira } from '../lib/api';
+import { useShopperState } from '../hooks/useShopperState';
 import { useAuth } from '../state/AuthStore';
 import { useCart, type CheckedLine } from '../state/CartStore';
 import { groupByMerchant } from './CartPage';
@@ -45,7 +46,8 @@ export function CheckoutPage() {
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [state, setState] = useState('');
+  // Starts from the state chosen on a product page; choosing here remembers it.
+  const [state, setState] = useShopperState();
   const [area, setArea] = useState('');
   const [line, setLine] = useState('');
   const [instructions, setInstructions] = useState('');

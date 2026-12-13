@@ -110,6 +110,22 @@ describe('Seller sign-up with email', () => {
       .set('Cookie', cookie)
       .expect(200);
 
+    // The new-store checklist: pickup was offered, so delivery is done; the rest isn't.
+    const setup = (
+      await api()
+        .get('/api/v1/merchant/settings/setup')
+        .set('Cookie', cookie)
+        .expect(200)
+    ).body as { done: boolean; steps: { id: string; done: boolean }[] };
+    expect(setup.done).toBe(false);
+    expect(Object.fromEntries(setup.steps.map((x) => [x.id, x.done]))).toEqual({
+      approved: false,
+      product: false,
+      delivery: true,
+      payout: false,
+      live: false,
+    });
+
     // The code works once, and the email can't start a second account.
     await api()
       .post('/api/v1/merchant/signup')

@@ -75,7 +75,7 @@ export function CartPage() {
                 <section key={merchantId} className="rounded border border-neutral-200" aria-label={`Items from ${m?.name ?? 'seller'}`}>
                     <header className="flex items-center gap-1.5 border-b border-neutral-200 bg-market-paper px-4 py-3 text-sm">
                       <BadgeCheckIcon className="h-4 w-4 text-market-amberDark" aria-hidden="true" />
-                      <span className="font-medium">{m?.name ?? 'Seller'}</span>
+                      {m ? <Link to={`/store/${m.slug}`} className="font-medium underline-offset-2 hover:underline">{m.name}</Link> : <span className="font-medium">Seller</span>}
                       {m && <span className="text-neutral-500">· ships from {m.city}</span>}
                     </header>
                     <ul className="divide-y divide-neutral-100">

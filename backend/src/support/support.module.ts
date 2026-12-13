@@ -27,7 +27,7 @@ import { storeFor } from '../auth/store-access';
 import { HOLD_MINUTES } from '../checkout/checkout.service';
 import type { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
-import { SupportService } from './support.service';
+import { SupportService, type CustomerProblem } from './support.service';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -177,6 +177,58 @@ export class MerchantSupportController {
   }
 }
 
+class CustomerCaseBody {
+  /** The order or the store's part of it, e.g. WT-261212-K7Q2M9 or …-A. */
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @Matches(/^WT-\d{6}-[A-Z0-9]{4,8}(-[A-Z])?$/)
+  orderRef!: string;
+
+  @IsIn(['not_received', 'wrong_item', 'damaged', 'refund', 'payment', 'other'])
+  problem!: CustomerProblem;
+
+  @Transform(trim)
+  @IsString()
+  @Length(10, 3000, {
+    message: 'Tell us what happened in 10–3,000 characters.',
+  })
+  body!: string;
+}
+
+/** Customers: "Get help with this order" and the conversation that follows. */
+@Controller('support/cases')
+@UseGuards(AuthGuard)
+@Roles('CUSTOMER')
+export class CustomerSupportController {
+  constructor(private readonly support: SupportService) {}
+
+  @Get()
+  list(@CurrentUser() user: AuthUser) {
+    return this.support.listForCustomer(user.id);
+  }
+
+  @Post()
+  open(@CurrentUser() user: AuthUser, @Body() b: CustomerCaseBody) {
+    return this.support.openForCustomer(user, b);
+  }
+
+  @Get(':ref')
+  detail(@CurrentUser() user: AuthUser, @Param() p: RefParam) {
+    return this.support.detailForCustomer(user.id, p.ref);
+  }
+
+  @Post(':ref/messages')
+  @HttpCode(200)
+  reply(
+    @CurrentUser() user: AuthUser,
+    @Param() p: RefParam,
+    @Body() b: TextBody,
+  ) {
+    return this.support.customerReply(user, p.ref, b.text);
+  }
+}
+
 /** WakaTrade staff: seller support cases. */
 @Controller('admin/support/cases')
 @UseGuards(AuthGuard)
@@ -216,7 +268,11 @@ export class AdminSupportCasesController {
 }
 
 @Module({
-  controllers: [MerchantSupportController, AdminSupportCasesController],
+  controllers: [
+    MerchantSupportController,
+    AdminSupportCasesController,
+    CustomerSupportController,
+  ],
   providers: [SupportService],
 })
 export class SupportModule {}

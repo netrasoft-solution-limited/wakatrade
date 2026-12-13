@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AlertCircleIcon, BadgeCheckIcon, CheckCircle2Icon, ClockIcon, Loader2Icon, MessageCircleIcon, ShieldCheckIcon } from 'lucide-react';
 import { isPaid, paymentMethods, type ApiOrder, type DeliveryStatus, type FulfilmentStatus, type Refund } from '../data/customerOrders';
 import { CustomerSignIn } from '../components/storefront/CustomerSignIn';
@@ -38,7 +38,8 @@ const cancelText: Record<string, string> = {
   pricing_error: 'The item was listed at the wrong price.',
   other: 'The seller couldn’t fulfil it.',
   merchant_timeout: 'The seller didn’t confirm in time.',
-  payment_not_received: 'Payment wasn’t received in time.'
+  payment_not_received: 'Payment wasn’t received in time.',
+  customer_cancelled: 'You cancelled this part.'
 };
 
 const refundText = (r: Refund) =>
@@ -112,12 +113,13 @@ function OrderView({ order: o, reload }: {order: ApiOrder;reload: () => Promise<
       {o.subOrders.length > 1 && <p className="mt-1 text-sm text-neutral-600">Each seller sends their items separately and you can track each part below.</p>}
       <div className="mt-4 flex flex-col gap-4">
         {o.subOrders.map((so) =>
-        <SubOrderCard key={so.ref} sub={so} paid={paid} />
+        <SubOrderCard key={so.ref} sub={so} paid={paid} orderRef={o.ref} reload={reload} />
         )}
       </div>
 
       {paid && <RateItems orderRef={o.ref} />}
       {paid && <SellerMessages orderRef={o.ref} />}
+      {paid && <GetHelp orderRef={o.ref} />}
 
       <div className="mt-8 grid gap-6 sm:grid-cols-2">
         <section className="rounded border border-neutral-200 p-5 text-sm">
@@ -246,7 +248,7 @@ function PaymentPanel({ order: o, reload }: {order: ApiOrder;reload: () => Promi
         <div>
           <p className="font-medium">We didn’t receive your payment in time</p>
           <p className="mt-1 text-sm text-neutral-700">
-            Your items were released so other customers can buy them. You haven’t been charged. If money left your account, contact support with order number {o.ref}.
+            Your items were released so other customers can buy them. You haven’t been charged. If money left your account, <a href="#get-help" className="underline">get help with this order</a>.
           </p>
           <Link to="/search" className="mt-4 inline-flex h-10 items-center rounded-sm bg-market-amber px-5 text-sm font-medium hover:bg-market-amberDark">
             Shop again
@@ -296,7 +298,20 @@ function PaymentPanel({ order: o, reload }: {order: ApiOrder;reload: () => Promi
 
 }
 
-function SubOrderCard({ sub: so, paid }: {sub: ApiOrder['subOrders'][number];paid: boolean;}) {
+function SubOrderCard({ sub: so, paid, orderRef, reload }: {sub: ApiOrder['subOrders'][number];paid: boolean;orderRef: string;reload: () => Promise<unknown>;}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const canCancel = paid && so.fulfilmentStatus === 'PENDING_ACCEPTANCE';
+  const partTotal = so.items.reduce((t, i) => t + i.lineTotalKobo, 0) + so.deliveryFeeKobo - so.discountKobo;
+  const cancel = () => {
+    if (!window.confirm(`Cancel your order from ${so.store.name}? You’ll get ${formatNaira(naira(partTotal))} back to your original payment method.`)) return;
+    setBusy(true);
+    setError('');
+    api(`/orders/${orderRef}/cancel`, { body: { subRef: so.ref } }).
+    then(() => reload()).
+    catch((e: unknown) => setError(errorMessage(e))).
+    finally(() => setBusy(false));
+  };
   const closed = so.fulfilmentStatus === 'REJECTED' || so.fulfilmentStatus === 'CANCELLED';
   const [label, tone] = paid || closed ?
   fulfilmentText[so.fulfilmentStatus] ?? [so.fulfilmentStatus.toLowerCase().replace(/_/g, ' '), 'bg-neutral-100'] :
@@ -309,7 +324,7 @@ function SubOrderCard({ sub: so, paid }: {sub: ApiOrder['subOrders'][number];pai
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 bg-market-paper px-4 py-3">
         <p className="flex items-center gap-1.5 text-sm">
           <BadgeCheckIcon className="h-4 w-4 text-market-amberDark" aria-hidden="true" />
-          <span className="font-medium">{so.store.name}</span>
+          <Link to={`/store/${so.store.slug}`} className="font-medium underline-offset-2 hover:underline">{so.store.name}</Link>
           <span className="text-neutral-500">· {so.ref}</span>
         </p>
         <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${tone}`}>{label}</span>
@@ -345,6 +360,13 @@ function SubOrderCard({ sub: so, paid }: {sub: ApiOrder['subOrders'][number];pai
         {so.refunds.map((r, n) =>
         <span key={n} className="mt-1 block rounded-sm bg-market-paper px-2 py-1 text-market-ink">{refundText(r)}</span>
         )}
+        {canCancel &&
+        <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>The seller hasn’t confirmed yet, so you can still cancel.</span>
+            <button type="button" disabled={busy} onClick={cancel} className="font-medium text-red-700 underline underline-offset-2 disabled:opacity-50">{busy ? 'Cancelling…' : 'Cancel this part'}</button>
+          </span>
+        }
+        {error && <span role="alert" className="mt-1 block text-red-700">{error}</span>}
       </div>
     </section>);
 
@@ -361,4 +383,53 @@ function paidHeading(o: ApiOrder) {
   if (st.some((x) => x === 'READY_FOR_PICKUP')) return 'Your order is ready to collect';
   if (Date.now() - new Date(o.createdAt).getTime() < 86_400_000) return 'Thank you, your order is placed';
   return 'Your order is being prepared';
+}
+
+const PROBLEMS = [
+['not_received', 'My order hasn’t arrived'],
+['wrong_item', 'I got the wrong item'],
+['damaged', 'An item is damaged or faulty'],
+['refund', 'A question about my refund'],
+['payment', 'A problem with my payment'],
+['other', 'Something else']] as
+const;
+
+/** “Get help with this order”: a request to WakaTrade support about this order. */
+function GetHelp({ orderRef }: {orderRef: string;}) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [problem, setProblem] = useState<(typeof PROBLEMS)[number][0]>('not_received');
+  const [body, setBody] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  return (
+    <section id="get-help" className="mt-8 scroll-mt-6 rounded border border-neutral-200 p-5" aria-labelledby="help-heading">
+      <h2 id="help-heading" className="text-lg font-medium">Need help with this order?</h2>
+      <p className="mt-1 text-sm text-neutral-600">Message the seller above for quick questions. If something has gone wrong, tell WakaTrade and our support team will sort it out with you and the seller.</p>
+      {!open ?
+      <button type="button" onClick={() => setOpen(true)} className="mt-3 inline-flex h-10 items-center rounded-sm border border-market-ink px-4 text-sm font-medium hover:bg-neutral-50">Get help with this order</button> :
+
+      <form className="mt-4 flex flex-col gap-3" onSubmit={(e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError('');
+        api<{ref: string;}>('/support/cases', { body: { orderRef, problem, body: body.trim() } }).
+        then((c) => navigate(`/help/${c.ref}`)).
+        catch((err: unknown) => {setError(errorMessage(err));setBusy(false);});
+      }}>
+          <label className="text-sm font-medium" htmlFor="help-problem">What’s wrong?</label>
+          <select id="help-problem" value={problem} onChange={(e) => setProblem(e.target.value as typeof problem)} className="h-11 rounded-sm border border-neutral-300 bg-white px-3 text-sm">
+            {PROBLEMS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+          <label className="text-sm font-medium" htmlFor="help-body">Tell us what happened</label>
+          <textarea id="help-body" rows={4} minLength={10} maxLength={3000} required value={body} onChange={(e) => setBody(e.target.value)} className="rounded-sm border border-neutral-300 px-3 py-2 text-sm" />
+          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          <div className="flex gap-2">
+            <button type="submit" disabled={busy || body.trim().length < 10} className="h-10 rounded-sm bg-market-amber px-5 text-sm font-semibold hover:bg-market-amberDark disabled:opacity-50">{busy ? 'Sending…' : 'Send to WakaTrade'}</button>
+            <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-sm px-3 text-sm">Cancel</button>
+          </div>
+        </form>
+      }
+    </section>);
+
 }

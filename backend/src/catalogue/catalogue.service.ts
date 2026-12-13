@@ -202,12 +202,33 @@ export class CatalogueService {
       include: { deliveryRates: { orderBy: { feeKobo: 'asc' } } },
     });
     if (!m) throw new NotFoundException('Store not found');
+    const [reviews, listings] = await Promise.all([
+      this.prisma.review.aggregate({
+        where: { merchantId: m.id, status: 'PUBLISHED' },
+        _avg: { rating: true },
+        _count: true,
+      }),
+      this.prisma.product.count({
+        where: { merchantId: m.id, status: 'PUBLISHED' },
+      }),
+    ]);
     return {
       slug: m.slug,
       name: m.name,
       city: m.city,
       state: m.state,
       verified: m.verifiedAt !== null,
+      /** What the store sells, in its own words. */
+      sells: m.sells,
+      /** On WakaTrade since (approval date). */
+      since: m.verifiedAt,
+      listings,
+      rating: reviews._count
+        ? {
+            average: Math.round((reviews._avg.rating ?? 0) * 10) / 10,
+            count: reviews._count,
+          }
+        : null,
       pickupAddress: m.pickupAddress,
       deliveryRates: m.deliveryRates.map((r) => ({
         state: r.state,

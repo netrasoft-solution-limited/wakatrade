@@ -3,12 +3,13 @@ import { pageTitle } from '../components/RouteTitle';
 import { ProductReviews } from '../components/storefront/ProductReviews';
 import { Stars } from '../components/storefront/Stars';
 import { Link, useParams } from 'react-router-dom';
-import { BadgeCheckIcon, CheckIcon, MinusIcon, PlusIcon, ShieldCheckIcon, StoreIcon, TagIcon, TruckIcon } from 'lucide-react';
-import { fromProduct, type ApiProduct, type CatalogueProduct, type Merchant } from '../data/catalogue';
+import { BadgeCheckIcon, CheckIcon, MessageCircleIcon, MinusIcon, PlusIcon, ShieldCheckIcon, StoreIcon, TagIcon, TruckIcon } from 'lucide-react';
+import { fromProduct, nigerianStates, type ApiProduct, type CatalogueProduct, type Merchant } from '../data/catalogue';
 import { categoryPath } from '../components/storefront/StoreHeader';
 import { StoreLayout } from '../components/storefront/StoreLayout';
 import { formatNaira } from '../lib/format';
 import { useApi } from '../hooks/useApi';
+import { useShopperState, whatsappShare } from '../hooks/useShopperState';
 import { errorMessage } from '../lib/api';
 import { CART_MAX_QTY, useCart } from '../state/CartStore';
 
@@ -96,6 +97,8 @@ function ProductDetail({ product: p, merchant }: {product: CatalogueProduct;merc
   };
 
   const deliveryStates = Object.keys(merchant?.deliveryRates ?? {});
+  const [shopperState, setShopperState] = useShopperState();
+  const myRate = shopperState ? merchant?.deliveryRates[shopperState] : undefined;
   const fees = Object.values(merchant?.deliveryRates ?? {}).map((r) => r.fee);
 
   return (
@@ -124,15 +127,20 @@ function ProductDetail({ product: p, merchant }: {product: CatalogueProduct;merc
           {merchant &&
           <p className="mt-2 flex items-center gap-1.5 text-sm text-neutral-600">
               {merchant.verified && <BadgeCheckIcon className="h-4 w-4 text-market-amberDark" aria-hidden="true" />}
-              Sold by <span className="font-medium text-market-ink">{merchant.name}</span>
+              Sold by <Link to={`/store/${merchant.id}`} className="font-medium text-market-ink underline-offset-2 hover:underline">{merchant.name}</Link>
               {merchant.verified && <span className="text-neutral-500">· Verified seller</span>}
             </p>
           }
 
-          <p className="mt-5 text-3xl font-semibold">
-            {!variant && hasChoice && <span className="mr-1.5 text-base font-normal text-neutral-500">From</span>}
-            {formatNaira(price)}
-          </p>
+          <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
+            <p className="text-3xl font-semibold">
+              {!variant && hasChoice && <span className="mr-1.5 text-base font-normal text-neutral-500">From</span>}
+              {formatNaira(price)}
+            </p>
+            <a href={whatsappShare(`${p.name}, ${formatNaira(price)} on WakaTrade:`, window.location.href)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-sm font-medium text-[#128C4B] hover:underline">
+              <MessageCircleIcon className="h-4 w-4" aria-hidden="true" /> Share on WhatsApp
+            </a>
+          </div>
           {offers.map((o) =>
           <p key={o.name} className="mt-2 flex items-start gap-1.5 rounded-sm bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
               <TagIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -239,14 +247,25 @@ function ProductDetail({ product: p, merchant }: {product: CatalogueProduct;merc
           </div>
 
           <ul className="mt-8 space-y-3 border-t border-neutral-100 pt-6 text-sm text-neutral-700">
-            {deliveryStates.length > 0 &&
             <li className="flex gap-3">
-                <TruckIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>
-                  Delivered by the seller to {deliveryStates.length} {deliveryStates.length === 1 ? 'state' : 'states'}, from {formatNaira(Math.min(...fees))}. Your exact fee is shown at checkout.
+              <TruckIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <label htmlFor="pp-state" className="font-medium text-market-ink">Delivery to </label>
+                <select id="pp-state" value={shopperState} onChange={(e) => setShopperState(e.target.value)} className="rounded-sm border border-neutral-300 bg-white px-1.5 py-0.5 text-sm">
+                  <option value="">choose your state</option>
+                  {nigerianStates.map((s) => <option key={s}>{s}</option>)}
+                </select>
+                <span className="block">
+                  {!shopperState ?
+                  deliveryStates.length ?
+                  `The seller delivers to ${deliveryStates.length} ${deliveryStates.length === 1 ? 'state' : 'states'}, from ${formatNaira(Math.min(...fees))}.` :
+                  'This seller doesn’t deliver; pickup only.' :
+                  myRate ?
+                  <><span className="font-medium text-market-ink">{myRate.fee ? formatNaira(myRate.fee) : 'Free delivery'}</span>{myRate.days ? ` · ${myRate.days}` : ''}</> :
+                  <span className="text-amber-800">This seller doesn’t deliver to {shopperState}{merchant?.pickup ? ', but you can pick up (below).' : '.'}</span>}
                 </span>
-              </li>
-            }
+              </span>
+            </li>
             {merchant?.pickup &&
             <li className="flex gap-3">
                 <StoreIcon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />

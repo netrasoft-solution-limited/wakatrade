@@ -35,7 +35,7 @@ export function CaseThread({ c, side, base, onChanged }: {c: CaseDetail;side: 's
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight">{c.subject}</h1>
           <p className="mt-1 text-sm text-neutral-600">
-            {c.ref} · {c.topicLabel} · opened by {c.openedBy}{c.store ? <> at <span className="font-medium text-ink">{c.store.name}</span></> : null}
+            {c.ref} · {c.topicLabel} · opened by {c.openedBy}{c.store ? <> at <span className="font-medium text-ink">{c.store.name}</span></> : c.customer ? <> (customer{c.customer.email ? `, ${c.customer.email}` : ''})</> : null}
             {c.order && <> · order {side === 'store' ? <Link to={`/merchant/orders/${c.order.ref}`} className="whitespace-nowrap font-mono font-medium hover:underline">{c.order.ref}</Link> : <span className="whitespace-nowrap font-mono font-medium">{c.order.ref}</span>}</>}
           </p>
           {side === 'staff' && c.order &&

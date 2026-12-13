@@ -165,6 +165,12 @@ export class StoreSettingsController {
     return this.settings.get(user, q.store);
   }
 
+  /** New-store checklist for the Seller Centre overview. */
+  @Get('setup')
+  setup(@CurrentUser() user: AuthUser, @Query() q: StoreQuery) {
+    return this.settings.setup(user, q.store);
+  }
+
   @Put('profile')
   profile(
     @CurrentUser() user: AuthUser,

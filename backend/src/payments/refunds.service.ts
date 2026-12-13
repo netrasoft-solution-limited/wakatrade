@@ -30,6 +30,7 @@ const REASON_TEXT: Record<string, string> = {
   late_payment_no_stock:
     'your payment arrived after the items were no longer available',
   duplicate_payment: 'you were charged twice',
+  customer_cancelled: 'you cancelled it before the store accepted it',
 };
 
 /**

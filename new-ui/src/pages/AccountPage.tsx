@@ -29,6 +29,7 @@ export function AccountPage() {
   const auth = useAuth();
   const isCustomer = auth.hasRole('CUSTOMER');
   const orders = useApi<ApiOrder[]>(isCustomer ? '/orders' : null);
+  const help = useApi<{ref: string;subject: string;status: string;}[]>(isCustomer ? '/support/cases' : null);
 
   return (
     <StoreLayout>
@@ -42,7 +43,7 @@ export function AccountPage() {
               <CustomerSignIn intro="Sign in with your email to see your orders. We’ll send you a code; no password needed." />
             </div>
             <p className="mt-6 border-t border-neutral-100 pt-4 text-sm text-neutral-600">
-              Selling on WakaTrade or on the team? <Link to="/staff/login" className="font-medium underline">Staff sign-in</Link>
+              Selling on WakaTrade? <Link to="/staff/login" className="font-medium underline">Sign in to Seller Centre</Link> · <Link to="/sell" className="font-medium underline">Start selling</Link>
             </p>
           </div> :
 
@@ -50,7 +51,7 @@ export function AccountPage() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h1 className="text-3xl font-medium">Your orders</h1>
-                <p className="mt-1 text-sm text-neutral-600">Signed in as {auth.user.phone ?? auth.user.email}</p>
+                <p className="mt-1 text-sm text-neutral-600">Signed in as {auth.user.email ?? auth.user.phone}</p>
               </div>
               <button type="button" onClick={() => void auth.logout()} className="h-10 rounded-sm border border-neutral-300 px-4 text-sm font-medium hover:bg-neutral-50">
                 Sign out
@@ -91,6 +92,25 @@ export function AccountPage() {
                   </li>
             )}
               </ul>
+          }
+            {isCustomer && help.data && help.data.length > 0 &&
+          <section className="mt-10" aria-labelledby="help-heading">
+                <h2 id="help-heading" className="text-xl font-medium">Your help requests</h2>
+                <ul className="mt-3 divide-y divide-neutral-100 rounded border border-neutral-200">
+                  {help.data.map((c) =>
+              <li key={c.ref}>
+                      <Link to={`/help/${c.ref}`} className="flex items-center gap-4 px-4 py-3 hover:bg-market-paper">
+                        <span className="min-w-0 flex-1 text-sm">
+                          <span className="block font-medium">{c.subject}</span>
+                          <span className="block text-neutral-500">{c.ref}</span>
+                        </span>
+                        <span className="text-sm text-neutral-600">{c.status === 'RESOLVED' ? 'Resolved' : c.status === 'ANSWERED' ? 'WakaTrade replied' : 'Open'}</span>
+                        <ChevronRightIcon className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+                      </Link>
+                    </li>
+              )}
+                </ul>
+              </section>
           }
           </>
         }
