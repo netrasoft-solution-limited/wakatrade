@@ -12,6 +12,7 @@ const TITLES: [RegExp, string][] = [
 [/^\/checkout/, 'Checkout'],
 [/^\/orders\//, 'Your order'],
 [/^\/account/, 'Your account'],
+[/^\/get-started/, 'Get started'],
 [/^\/sell\/start/, 'Start selling'],
 [/^\/sell/, 'WakaTrade for sellers — sell on WhatsApp and the web'],
 [/^\/privacy/, 'Privacy policy'],

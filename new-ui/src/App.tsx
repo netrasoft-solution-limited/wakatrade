@@ -49,6 +49,7 @@ const StaffInviteAccept = lazy(() => import('./pages/StaffInviteAccept').then((m
 const MerchantProductEditor = lazy(() => import('./pages/MerchantProductEditor').then((m) => ({ default: m.MerchantProductEditor })));
 const MerchantProducts = lazy(() => import('./pages/MerchantProducts').then((m) => ({ default: m.MerchantProducts })));
 const SellerLanding = lazy(() => import('./pages/seller/SellerLanding').then((m) => ({ default: m.SellerLanding })));
+const GetStartedPage = lazy(() => import('./pages/GetStartedPage').then((m) => ({ default: m.GetStartedPage })));
 const SellerSignup = lazy(() => import('./pages/seller/SellerSignup').then((m) => ({ default: m.SellerSignup })));
 const StaffLogin = lazy(() => import('./pages/StaffLogin').then((m) => ({ default: m.StaffLogin })));
 const StaffResetPassword = lazy(() => import('./pages/StaffResetPassword').then((m) => ({ default: m.StaffResetPassword })));
@@ -110,6 +111,7 @@ export function App() {
             <Route path="/staff/reset" element={<StaffResetPassword />} />
             <Route path="/staff/invite/:token" element={<StaffInviteAccept />} />
             <Route path="/staff/join/:token" element={<StaffInviteAccept kind="platform" />} />
+            <Route path="/get-started" element={<GetStartedPage />} />
             <Route path="/sell" element={<SellerLanding />} />
             <Route path="/sell/start" element={<SellerSignup />} />
 

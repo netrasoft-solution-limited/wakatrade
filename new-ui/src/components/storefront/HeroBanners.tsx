@@ -39,12 +39,14 @@ export function HeroBanners() {
               className="absolute inset-0 h-full w-full object-cover" />
             
           </AnimatePresence>
-          <div className="relative z-10 flex h-full max-w-[340px] flex-col justify-center p-8 sm:p-14">
+          <div className="relative z-10 flex min-h-[340px] items-center p-6 sm:p-8">
+          <div className="flex max-w-[360px] flex-col rounded bg-white/85 p-7 backdrop-blur-sm sm:p-9">
             <h2 className="text-3xl font-medium leading-tight text-market-ink">{slide.title}</h2>
-            <p className="mt-5 text-sm leading-relaxed text-market-ink/80">{slide.body}</p>
-            <Link to={slide.to} className="mt-10 inline-flex h-10 w-fit items-center rounded-sm bg-white px-6 text-sm font-medium text-market-ink shadow-sm transition-colors duration-150 hover:bg-market-amber">
-              Shop Now
+            <p className="mt-4 text-sm leading-relaxed text-market-ink/80">{slide.body}</p>
+            <Link to="/get-started" className="mt-7 inline-flex h-10 w-fit items-center rounded-sm bg-market-ink px-6 text-sm font-medium text-white shadow-sm transition-colors duration-150 hover:bg-market-amber hover:text-market-ink">
+              Get Started
             </Link>
+          </div>
           </div>
           <div className="absolute bottom-5 right-5 z-10 flex gap-1.5">
             <ArrowButton label="Previous slide" onClick={() => go(-1)}>
