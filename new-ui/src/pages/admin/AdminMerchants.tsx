@@ -64,7 +64,7 @@ export function AdminMerchants() {
       <div className="mt-4 flex flex-col items-center rounded-2xl border border-dashed border-neutral-300 bg-white px-6 py-16 text-center">
           <InboxIcon className="h-10 w-10 text-muted" aria-hidden="true" />
           <h2 className="mt-4 text-base font-semibold">{tab === 'PENDING_VERIFICATION' ? 'No applications waiting' : 'Nothing here yet'}</h2>
-          <p className="mt-1 text-sm text-neutral-600">New applications from wakatrade.vercel.app/sell appear here.</p>
+          <p className="mt-1 text-sm text-neutral-600">New sign-ups from {window.location.host}/sell/start appear here.</p>
         </div> :
 
       <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">

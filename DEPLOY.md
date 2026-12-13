@@ -19,7 +19,7 @@ Everything deploys from GitHub: `netrasoft-solution-limited/wakatrade`.
 1. Click **New → Blueprint**, choose the `wakatrade` repository (give Render access to the `netrasoft-solution-limited` organisation if asked), and click Apply.
 2. Render asks for the values marked `sync: false`:
    - `DATABASE_URL`: the Neon string from step 1.
-   - `WEB_URL`, `PUBLIC_API_URL`, `CORS_ORIGINS`: your Vercel address from step 3, e.g. `https://wakatrade-staging.vercel.app`. All three are the same value. You can enter a guess now and correct it after step 3.
+   - `WEB_URL`, `PUBLIC_API_URL`, `CORS_ORIGINS`: the site's address. Live: `https://wakatrade.netrasoft.co` (custom domain). `CORS_ORIGINS` can list several, comma-separated, e.g. `https://wakatrade.netrasoft.co,https://wakatrade.vercel.app`.
    - `ANTHROPIC_API_KEY`: leave empty for now; the assistant uses the menu bot.
 3. The Blueprint also creates the free Redis store and connects it. The first deploy builds, sets up the database tables, loads the sample marketplace (only when the database is empty), and starts.
 4. Note the service address, e.g. `https://wakatrade-api.onrender.com`. If Render gave it a different name, change the `/api` rewrite in `new-ui/vercel.json` to match and push.

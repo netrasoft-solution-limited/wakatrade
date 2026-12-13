@@ -31,7 +31,7 @@ services:
           type: keyvalue
           name: wakatrade-redis
           property: connectionString
-      # Your Vercel site address, e.g. https://wakatrade-staging.vercel.app
+      # The site's address: https://wakatrade.netrasoft.co (custom domain on Vercel)
       - key: WEB_URL
         sync: false
       - key: PUBLIC_API_URL
