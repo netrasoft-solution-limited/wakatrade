@@ -86,7 +86,7 @@ export function StaffResetPassword() {
 
                 {DEV_TOOLS &&
             <button type="button" className="mt-1.5 block text-xs underline" onClick={() => go(async () => setCode((await latestEmailCode(email, 'reset_password')) ?? ''))}>
-                    Fill code (test site)
+                    Fill code (dev)
                   </button>
             }
                 <label className="mt-4 block text-sm font-medium" htmlFor="reset-password">New password</label>

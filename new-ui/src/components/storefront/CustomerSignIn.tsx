@@ -94,7 +94,7 @@ export function CustomerSignIn({ intro }: {intro?: string;}) {
             <button type="button" onClick={() => {setSentTo('');setCode('');setError('');}} className="underline underline-offset-2 hover:text-market-ink">Use a different email</button>
             {DEV_TOOLS &&
           <button type="button" className="inline-flex items-center gap-1 underline underline-offset-2" onClick={() => void latestEmailCode(sentTo, 'sign_in').then((c) => {if (c) {setCode(c);verify(c);}})}>
-                <FlaskConicalIcon className="h-3.5 w-3.5" aria-hidden="true" /> Fill code (test site)
+                <FlaskConicalIcon className="h-3.5 w-3.5" aria-hidden="true" /> Fill code (dev)
               </button>
           }
           </div>

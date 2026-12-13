@@ -38,9 +38,7 @@ npm run build      # production bundle in dist/
 
 Only in `npm run dev`, never in a production build:
 
-- **Simulated WhatsApp** on the sign-in panel: “Send the message”, then “Tap Yes” stand in for the customer's phone.
-- **“Fill code (development)”** for SMS sign-in.
-- Test staff accounts are listed on `/staff/login`.
+- **“Fill code (dev)”** on the email-code screens.
 
 The payment page in development is the API's sandbox (`/api/v1/dev/payments/sandbox/…`); “Approve payment” returns you to the order.
 

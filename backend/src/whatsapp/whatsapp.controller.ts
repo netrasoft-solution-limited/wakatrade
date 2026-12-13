@@ -17,6 +17,7 @@ import { ConfigService } from '@nestjs/config';
 import { IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import type { Request } from 'express';
 import type { Env } from '../config/env';
+import { devHelpersEnabled } from '../config/env';
 import { hmacSha256Hex, randomToken, safeEqual } from '../common/crypto';
 import { normaliseNgMobile } from '../common/phone';
 import { AgentModule } from '../agent/agent.module';
@@ -89,7 +90,7 @@ class SimulateInboundBody {
 
 /**
  * Development only: pretend a customer sent a WhatsApp message, and read what the
- * bot sent back. Not registered in production (see `devControllers`).
+ * bot sent back. Never registered on a hosted site (see `devControllers`).
  */
 @Controller('dev/whatsapp')
 export class WhatsAppDevController {
@@ -100,8 +101,7 @@ export class WhatsAppDevController {
   ) {}
 
   private guard() {
-    if (this.config.get('NODE_ENV', { infer: true }) === 'production')
-      throw new NotFoundException();
+    if (!devHelpersEnabled()) throw new NotFoundException();
   }
 
   private phoneOf(input: string) {
@@ -171,8 +171,9 @@ export class WhatsAppDevController {
   }
 }
 
-export const devControllers =
-  process.env.NODE_ENV === 'production' ? [] : [WhatsAppDevController];
+export const devControllers = devHelpersEnabled()
+  ? [WhatsAppDevController]
+  : [];
 
 @Module({
   imports: [AgentModule],

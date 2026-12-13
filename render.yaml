@@ -9,7 +9,8 @@ services:
     region: frankfurt # closest Render region to Nigeria
     rootDir: backend
     buildCommand: npm ci && npx prisma generate && npm run build
-    # Applies migrations, seeds an empty database once, then starts the API.
+    # Applies migrations, adds categories to an empty database, retires the old
+    # sample accounts (prisma/hosted-setup.ts), then starts the API.
     startCommand: npm run start:hosted
     healthCheckPath: /api/v1/health
     autoDeploy: true
@@ -60,6 +61,9 @@ services:
         sync: false
       - key: EMAIL_FROM
         value: WakaTrade <no-reply@wakatrade.netrasoft.co>
+      # Your email: made an admin on start (set its password with "Forgot password").
+      - key: ADMIN_EMAIL
+        sync: false
       # Optional: an Anthropic key turns on the AI assistant; without it the menu bot answers.
       - key: ANTHROPIC_API_KEY
         sync: false

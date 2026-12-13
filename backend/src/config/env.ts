@@ -204,3 +204,11 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     throw new Error(`Invalid environment:\n - ${problems.join('\n - ')}`);
   return env;
 }
+
+/**
+ * Developer helpers that read sent emails and WhatsApp messages (sign-in codes
+ * included). Only on a developer's machine and in tests, never on a hosted site
+ * (staging or production), where they would let anyone sign in as anyone.
+ */
+export const devHelpersEnabled = () =>
+  !['staging', 'production'].includes(process.env.NODE_ENV ?? 'development');

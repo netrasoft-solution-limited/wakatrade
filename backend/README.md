@@ -11,7 +11,7 @@ cp .env.example .env     # local settings; never commit .env
 npm install
 npm run db:up            # Postgres on 127.0.0.1:5440, Redis on 127.0.0.1:6390
 npm run db:migrate       # apply migrations
-npm run db:seed          # sample marketplace (resets all data)
+npm run db:seed          # sample marketplace (resets all data; local only)
 npm run start:dev        # API on http://127.0.0.1:4000/api/v1
 ```
 
@@ -246,5 +246,5 @@ curl 'localhost:4000/api/v1/dev/whatsapp/messages?phone=08095550123&limit=10'
 
 ### Development accounts
 
-After `npm run db:seed`, staff accounts use the password `wakatrade-dev-2026`:
+On a developer machine, after `npm run db:seed`, the sample staff accounts use the password `wakatrade-dev-2026`:
 `tolu@wakatrade.example` (admin), `adaeze@gadgethub.example`, `musa@abujatech.example`, `basirat@iyabasira.example` (merchants).

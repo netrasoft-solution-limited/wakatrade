@@ -1,6 +1,7 @@
 /**
- * Development seed: the same sample marketplace the frontend prototype uses.
- * Resets all data. Refuses to run in production.
+ * Development and test seed: the same sample marketplace the frontend prototype
+ * uses, with sample accounts. Resets all data. Refuses to run on a hosted site
+ * (staging or production); those use hosted-setup.ts instead.
  */
 import {
   MemberRole,
@@ -25,7 +26,7 @@ const SELLS: Record<string, string> = {
   'iya-basira-provisions': 'Drinks, tea and snacks',
 };
 
-const categories = [
+export const categories = [
   'Audio',
   'Computer Accessories',
   'Gaming',
@@ -382,8 +383,8 @@ const merchants: {
 ];
 
 export async function main() {
-  if (process.env.NODE_ENV === 'production')
-    throw new Error('Refusing to seed a production database.');
+  if (['staging', 'production'].includes(process.env.NODE_ENV ?? ''))
+    throw new Error('Refusing to load sample data on a hosted site.');
 
   // TRUNCATE skips the append-only row triggers on purpose: this is a dev reset.
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`
@@ -549,7 +550,7 @@ export async function main() {
   );
 }
 
-// Runs when called directly (npm run db:seed); seed-if-empty.ts imports it instead.
+// Runs when called directly (npm run db:seed).
 if (require.main === module)
   main()
     .catch((e) => {

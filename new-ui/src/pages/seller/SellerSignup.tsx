@@ -125,7 +125,7 @@ function SignupForm({ presetEmail, presetName }: {presetEmail: string;presetName
               <Field label="6-digit code from the email" id="owner-code" hint="It works for 15 minutes. Check your spam folder if you can’t see it.">
                 <input id="owner-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} className={`${input} max-w-[160px] tracking-widest`} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} required />
               </Field>
-              {DEV_TOOLS && <button type="button" className="mt-1.5 text-xs underline" onClick={() => run(async () => setCode((await latestEmailCode(f.email, 'seller_signup')) ?? ''))}>Fill code (test site)</button>}
+              {DEV_TOOLS && <button type="button" className="mt-1.5 text-xs underline" onClick={() => run(async () => setCode((await latestEmailCode(f.email, 'seller_signup')) ?? ''))}>Fill code (dev)</button>}
             </div>
           }
         </div>

@@ -10,10 +10,11 @@ import { EmailService } from './email.service';
 import { MessagingService } from './messaging.service';
 import { NotificationsService } from './notifications.service';
 import { OrderNotifier } from './order-notifier.service';
+import { devHelpersEnabled } from '../config/env';
 
 /**
- * Development and the test site only: read the emails sent to an address, so
- * codes can be used without a real inbox. Not registered in production.
+ * Development and tests only: read the emails sent to an address, so codes can
+ * be used without a real inbox. Never registered on a hosted site.
  */
 @Controller('dev/email')
 export class EmailDevController {
@@ -41,8 +42,7 @@ export class EmailDevController {
 
 @Global()
 @Module({
-  controllers:
-    process.env.NODE_ENV === 'production' ? [] : [EmailDevController],
+  controllers: devHelpersEnabled() ? [EmailDevController] : [],
   providers: [
     MessagingService,
     OrderNotifier,
